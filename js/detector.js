@@ -67,40 +67,67 @@
   const CONFUSABLE_PATTERN = new RegExp("[" + Object.keys(CONFUSABLES).join("") + "]", "g");
   const LEET = Object.freeze({ "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t" });
   const COMPACT_PHRASES = Object.create(null);
+  const FUZZY_VARIANTS = Object.create(null);
+  const PHRASE_PATTERNS = Object.create(null);
+  const LETTERS = "abcdefghijklmnopqrstuvwxyz";
+
+  function compilePhrasePattern(phrases) {
+    const alternatives = phrases.slice().sort(function (left, right) { return right.length - left.length; }).map(function (phrase) {
+      return phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    });
+    return new RegExp("(^|[^\\p{L}\\p{N}_])(" + alternatives.join("|") + ")(?=$|[^\\p{L}\\p{N}_])", "gu");
+  }
 
   RULES.forEach(function (rule) {
+    const variants = Object.create(null);
     rule.exact.concat(rule.variants).forEach(function (phrase) {
       const compact = phrase.replace(/[^a-z0-9]/g, "");
       if (compact.length >= 3) COMPACT_PHRASES[compact] = phrase;
     });
+    rule.fuzzyWords.forEach(function (word) {
+      for (let index = 0; index < word.length; index += 1) {
+        const deleted = word.slice(0, index) + word.slice(index + 1);
+        if (deleted.length >= 5) variants[deleted] = true;
+
+        for (let letterIndex = 0; letterIndex < LETTERS.length; letterIndex += 1) {
+          const letter = LETTERS.charAt(letterIndex);
+          const substituted = word.slice(0, index) + letter + word.slice(index + 1);
+          if (substituted !== word && substituted.length >= 5) variants[substituted] = true;
+          const inserted = word.slice(0, index) + letter + word.slice(index);
+          if (inserted.length >= 5) variants[inserted] = true;
+        }
+
+        if (index + 1 < word.length) {
+          const transposed = word.slice(0, index) + word.charAt(index + 1) + word.charAt(index) + word.slice(index + 2);
+          if (transposed !== word && transposed.length >= 5) variants[transposed] = true;
+        }
+      }
+      for (let letterIndex = 0; letterIndex < LETTERS.length; letterIndex += 1) {
+        variants[word + LETTERS.charAt(letterIndex)] = true;
+      }
+    });
+    FUZZY_VARIANTS[rule.id] = variants;
+    PHRASE_PATTERNS[rule.id] = {
+      exact: compilePhrasePattern(rule.exact),
+      variants: compilePhrasePattern(rule.variants)
+    };
   });
 
-  function isWordCharacter(character) {
-    return !!character && /[\p{L}\p{N}_]/u.test(character);
-  }
-
-  function containsPhrase(text, phrase, fromIndex) {
-    let index = text.indexOf(phrase, fromIndex || 0);
-    while (index !== -1) {
-      const before = index === 0 ? "" : text.charAt(index - 1);
-      const afterIndex = index + phrase.length;
-      const after = afterIndex >= text.length ? "" : text.charAt(afterIndex);
-      if (!isWordCharacter(before) && !isWordCharacter(after)) return index;
-      index = text.indexOf(phrase, index + 1);
-    }
-    return -1;
-  }
-
   function normalizeText(input) {
-    let text = input
-      .slice(0, MAX_INPUT_LENGTH)
-      .normalize("NFKD")
-      .replace(/\p{M}/gu, "")
-      .normalize("NFKC")
-      .toLowerCase()
-      .replace(/[\u2018\u2019\u02BC]/g, "'")
-      .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD\uFE0E\uFE0F]/g, "")
-      .replace(CONFUSABLE_PATTERN, function (character) { return CONFUSABLES[character] || character; });
+    const bounded = input.slice(0, MAX_INPUT_LENGTH);
+    let text;
+    if (/[^\x00-\x7F]/.test(bounded)) {
+      text = bounded
+        .normalize("NFKD")
+        .replace(/\p{M}/gu, "")
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[\u2018\u2019\u02BC]/g, "'")
+        .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD\uFE0E\uFE0F]/g, "")
+        .replace(CONFUSABLE_PATTERN, function (character) { return CONFUSABLES[character] || character; });
+    } else {
+      text = bounded.toLowerCase();
+    }
 
     // Turn obfuscated letter-by-letter words back into known hook phrases only.
     text = text.replace(/(^|[^a-z0-9])([a-z](?:[.-][a-z]){1,20})(?=$|[^a-z0-9])/g, function (_whole, prefix, letters) {
@@ -173,69 +200,29 @@
     return false;
   }
 
-  function findPhraseMatch(text, phrases, confidence, rule) {
-    for (let phraseIndex = 0; phraseIndex < phrases.length; phraseIndex += 1) {
-      const phrase = phrases[phraseIndex];
-      let position = containsPhrase(text, phrase, 0);
-      while (position !== -1) {
-        if (!isProtectiveContext(text, position, rule)) {
-          return { phrase: text.slice(position, position + phrase.length), position: position, confidence: confidence };
-        }
-        position = containsPhrase(text, phrase, position + 1);
+  function findPhraseMatch(text, pattern, confidence, rule) {
+    pattern.lastIndex = 0;
+    let match;
+    while ((match = pattern.exec(text)) !== null) {
+      const position = match.index + match[1].length;
+      const phrase = match[2];
+      if (!isProtectiveContext(text, position, rule)) {
+        return { phrase: phrase, position: position, confidence: confidence };
       }
+      pattern.lastIndex = position + 1;
     }
     return null;
   }
 
-  function editDistanceAtMostOne(left, right) {
-    if (left === right) return true;
-    const lengthDifference = left.length - right.length;
-    if (lengthDifference < -1 || lengthDifference > 1) return false;
-
-    let leftIndex = 0;
-    let rightIndex = 0;
-    let edits = 0;
-    while (leftIndex < left.length && rightIndex < right.length) {
-      if (left.charAt(leftIndex) === right.charAt(rightIndex)) {
-        leftIndex += 1;
-        rightIndex += 1;
-        continue;
-      }
-      edits += 1;
-      if (edits > 1) return false;
-      if (lengthDifference === 0) {
-        // Accept a single adjacent transposition as a common typing error.
-        if (left.charAt(leftIndex) === right.charAt(rightIndex + 1) && left.charAt(leftIndex + 1) === right.charAt(rightIndex)) {
-          leftIndex += 2;
-          rightIndex += 2;
-        } else {
-          leftIndex += 1;
-          rightIndex += 1;
-        }
-      } else if (lengthDifference < 0) {
-        rightIndex += 1;
-      } else {
-        leftIndex += 1;
-      }
-    }
-    if (leftIndex < left.length || rightIndex < right.length) edits += 1;
-    return edits <= 1;
-  }
-
-  function findFuzzyMatch(text, words, rule) {
+  function findFuzzyMatch(text, rule) {
     const tokenPattern = /[\p{L}\p{N}'_]+/gu;
+    const variants = FUZZY_VARIANTS[rule.id];
     let tokenMatch;
     while ((tokenMatch = tokenPattern.exec(text)) !== null) {
       const token = tokenMatch[0];
-      if (token.length < 5) continue;
-      for (let wordIndex = 0; wordIndex < words.length; wordIndex += 1) {
-        const target = words[wordIndex];
-        if (token === target) continue;
-        if (token === "policy" && target === "police") continue;
-        if (!editDistanceAtMostOne(token, target)) continue;
-        if (isProtectiveContext(text, tokenMatch.index, rule)) continue;
-        return { phrase: token, position: tokenMatch.index, confidence: 0.6 };
-      }
+      if (token.length < 5 || !variants[token] || token === "policy") continue;
+      if (isProtectiveContext(text, tokenMatch.index, rule)) continue;
+      return { phrase: token, position: tokenMatch.index, confidence: 0.6 };
     }
     return null;
   }
@@ -307,9 +294,9 @@
 
     for (let ruleIndex = 0; ruleIndex < RULES.length; ruleIndex += 1) {
       const rule = RULES[ruleIndex];
-      let selected = findPhraseMatch(normalized, rule.exact, 1.0, rule);
-      if (!selected) selected = findPhraseMatch(normalized, rule.variants, 0.6, rule);
-      if (!selected) selected = findFuzzyMatch(normalized, rule.fuzzyWords, rule);
+      let selected = findPhraseMatch(normalized, PHRASE_PATTERNS[rule.id].exact, 1.0, rule);
+      if (!selected) selected = findPhraseMatch(normalized, PHRASE_PATTERNS[rule.id].variants, 0.6, rule);
+      if (!selected) selected = findFuzzyMatch(normalized, rule);
 
       if (selected) {
         const contribution = Math.round(rule.weight * selected.confidence);
