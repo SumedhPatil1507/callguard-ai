@@ -19,63 +19,44 @@
         <span class="brand-mark" aria-hidden="true">C</span>
         <span>CallGuard</span>
       </a>
-      <p class="stage-label">Fraud Shield <span aria-hidden="true">/</span> Stage 02</p>
     </header>
 
     <main class="page-shell">
       <section class="intro" aria-labelledby="page-title">
         <p class="eyebrow">Pause. Check. Decide.</p>
         <h1 id="page-title">Does this message feel right?</h1>
-        <p class="intro-copy">Paste a suspicious text, email, or call transcript. CallGuard checks for common pressure tactics and warning signs.</p>
-      </section>
-
-      <section class="scope-section" aria-labelledby="scope-title">
-        <p class="eyebrow">What counts</p>
-        <h2 id="scope-title">Any scam that reaches or hooks people</h2>
-        <ul class="scope-list" aria-label="Scam formats and hooks">
-          <li>Fake calls</li>
-          <li>SMS and WhatsApp scams</li>
-          <li>Digital arrest</li>
-          <li>Fake police or CBI</li>
-          <li>KYC and bank scams</li>
-          <li>Courier and parcel scams</li>
-          <li>Job and investment offers</li>
-          <li>Fake websites and ads</li>
-          <li>A cloned voice of a relative</li>
-          <li>Pressure and urgency tactics</li>
-        </ul>
-        <p class="scope-note"><strong>Pick one. Go deep. Solve it well.</strong> This stage looks for the hook behind these formats: authority claims, urgent deadlines, secrecy, payment or code requests, and remote-access pressure.</p>
+        <p class="intro-copy">Paste a message or call transcript, or use the microphone.</p>
       </section>
 
       <section class="checker-card" aria-labelledby="checker-title">
         <div class="section-heading">
-          <span class="section-mark" aria-hidden="true">01</span>
-          <div>
-            <p class="eyebrow">Private on this device</p>
-            <h2 id="checker-title">Check a message</h2>
-          </div>
+          <h2 id="checker-title">Check a message or transcript</h2>
         </div>
 
         <label for="message-input">Message to check</label>
-        <textarea id="message-input" name="message" rows="8" maxlength="8000" aria-describedby="input-help character-count" placeholder="Paste the message here. Remove personal details first."></textarea>
+        <textarea id="message-input" name="message" rows="8" maxlength="8000" aria-describedby="input-help character-count voice-help" placeholder="Type or paste the message here."></textarea>
         <div class="input-meta">
-          <p class="field-note" id="input-help">Up to 8,000 characters. Your text is analyzed in this browser.</p>
-          <p class="character-count" id="character-count" aria-live="off">0 / 8,000</p>
+          <p class="field-note" id="input-help">Checked in this browser. Remove personal details first.</p>
+          <p class="character-count" id="character-count" aria-live="off">0 / 8000</p>
         </div>
+
+        <div class="voice-controls" aria-label="Voice controls">
+          <button class="button button-secondary" id="microphone-button" type="button" aria-pressed="false" aria-label="Start microphone transcription">Start microphone</button>
+          <button class="button button-secondary" id="speech-guidance-button" type="button" aria-pressed="false" aria-label="Turn spoken guidance on">Spoken guidance: Off</button>
+          <button class="button button-secondary" id="speech-stop-button" type="button" aria-label="Stop spoken guidance" disabled>Stop / Mute</button>
+        </div>
+        <span class="sr-only" id="voice-help">Voice features depend on browser support and permission.</span>
+        <p class="voice-status" id="voice-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 
         <div class="button-row">
           <button class="button button-primary" id="analyze-button" type="button">Analyze message</button>
           <button class="button button-secondary" id="clear-button" type="button">Clear</button>
         </div>
-        <p class="keyboard-hint">Keyboard: <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Enter</kbd> to analyze; <kbd>Esc</kbd> to clear.</p>
+        <p class="keyboard-hint"><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Enter</kbd> to analyze · <kbd>Esc</kbd> to clear</p>
 
         <section class="presets" aria-labelledby="presets-title">
           <div class="presets-heading">
-            <div>
-              <h3 id="presets-title">Try a realistic example</h3>
-              <p>Examples are for learning. They do not contact anyone.</p>
-            </div>
-            <span class="local-tag">Offline ready</span>
+            <h3 id="presets-title">Try an example</h3>
           </div>
           <div class="preset-list" id="preset-list" aria-label="Message examples"></div>
         </section>
@@ -100,35 +81,10 @@
         </section>
       </section>
 
-      <section class="audience-section" aria-labelledby="audience-title">
-        <p class="eyebrow">Who you're building for</p>
-        <h2 id="audience-title">Real people at risk</h2>
-        <div class="audience-grid">
-          <article class="audience-card">
-            <h3>Not tech-savvy</h3>
-            <p>Elderly parents, first-time smartphone users, students, and job seekers need familiar words and simple steps.</p>
-          </article>
-          <article class="audience-card">
-            <h3>Scared and rushed</h3>
-            <p>They may need help while a threatening call or urgent message is happening. Keep the next step calm and clear.</p>
-          </article>
-          <article class="audience-card">
-            <h3>Build in English</h3>
-            <p>Keep labels, explanations, examples, and actions in plain English for people using the demo and its evaluators.</p>
-          </article>
-        </div>
-        <p class="audience-closing">Your solution should work for them, not just look good in a demo.</p>
-      </section>
-
       <aside class="safety-note" aria-label="Safety reminder">
-        <span class="safety-icon" aria-hidden="true">i</span>
-        <p><strong>Take your time.</strong> This early tool can miss scams or flag legitimate messages. Never share passwords, one-time codes, or payment details in response to an unexpected request. Verify through a number or website you find independently.</p>
+        <p>Pause if you feel rushed. Never share passwords, codes, or payment details; verify requests using a number you find independently.</p>
       </aside>
     </main>
-
-    <footer class="site-footer">
-      <p>CallGuard is an informational aid, not a guarantee or a substitute for professional advice.</p>
-    </footer>
 
     <p class="sr-only" id="status-announcer" role="status" aria-live="polite" aria-atomic="true"></p>
   </body>

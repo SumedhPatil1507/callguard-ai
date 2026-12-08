@@ -196,7 +196,10 @@
       if (/\b(?:banks?|police|officials?|government|real support teams?) (?:do not|don't|dont|never|won't) (?:ask|request|need|require)(?: [\p{L}\p{N}'_-]+){0,6}\b/.test(clause)) return true;
     }
     if (rule.category === "authority" && (/\b(?:will|would|does|do) (?:never|not) (?:ask|call|contact|arrest|demand)(?: [\p{L}\p{N}'_-]+){0,5}(?: |$)/u.test(clause) || /\b(?:won't|wouldn't|doesn't|don't) (?:ask|call|contact|arrest|demand)(?: [\p{L}\p{N}'_-]+){0,5}(?: |$)/u.test(clause))) return true;
-    if (rule.category === "urgency" && (/\bnot urgent\b/.test(clause) || /\bno need to (?:act|respond|worry|rush)\b/.test(clause) || /\b(?:account|card|service) (?:is )?not (?:blocked|suspended|locked)\b/.test(clause) || /\b(?:no|not a|isn't a|is not a) (?:current )?(?:arrest warrant|deadline|urgency)\b/.test(clause))) return true;
+    if (rule.category === "urgency") {
+      if (/\bnot urgent\b/.test(clause) || /\bno need to (?:act|respond|worry|rush)\b/.test(clause) || /\b(?:account|card|service) (?:is )?not (?:blocked|suspended|locked)\b/.test(clause) || /\b(?:no|not a|isn't a|is not a) (?:current )?(?:arrest warrant|deadline|urgency)\b/.test(clause)) return true;
+      if (/\b(?:delivery|appointment|pickup|reservation|meeting)\b/.test(clause) && !/\b(?:arrest|warrant|suspend(?:ed|ion)?|blocked|otp|payment|pay|transfer|account|immediately|act now|final warning)\b/.test(clause)) return true;
+    }
     return false;
   }
 

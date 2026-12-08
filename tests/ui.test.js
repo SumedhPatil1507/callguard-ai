@@ -35,13 +35,16 @@ class FakeElement {
   getAttribute(name) { return this.attributes[name] || null; }
   removeAttribute(name) { delete this.attributes[name]; }
   focus() { this.document.activeElement = this; }
+  querySelectorAll(selector) { return selector === "li" ? this.children.filter(function (child) { return child.tagName === "li"; }) : []; }
+  dispatchEvent(event) { this.dispatch(event.type, event); return true; }
   click() {
     if (this.disabled) return;
     this.dispatch("click");
   }
 }
 
-function createPage(detectorOverride, scenariosOverride) {
+function createPage(detectorOverride, scenariosOverride, browserOptions) {
+  const options = browserOptions || {};
   const elements = Object.create(null);
   const createdTags = [];
   const document = {
@@ -62,28 +65,54 @@ function createPage(detectorOverride, scenariosOverride) {
       (document.listeners[name] || []).forEach(function (handler) { handler(value); });
     }
   };
-  ["message-input", "analyze-button", "clear-button", "preset-list", "result-panel", "result-icon", "result-badge", "verdict", "explanation", "matches-list", "actions-list", "status-announcer", "character-count"].forEach(function (id) {
+  ["message-input", "analyze-button", "clear-button", "microphone-button", "speech-guidance-button", "speech-stop-button", "voice-status", "preset-list", "result-panel", "result-icon", "result-badge", "verdict", "explanation", "matches-list", "actions-list", "status-announcer", "character-count"].forEach(function (id) {
     elements[id] = new FakeElement(id === "message-input" ? "textarea" : "div", id, document);
   });
+  let recognitionCount = 0;
+  const recognitionInstances = [];
+  class FakeRecognition {
+    constructor() { recognitionCount += 1; this.stopCount = 0; recognitionInstances.push(this); }
+    start() { if (this.onstart) this.onstart(); }
+    stop() { this.stopCount += 1; if (this.onend) this.onend(); }
+  }
+  const speech = { cancelCount: 0, utterances: [], cancel: function () { this.cancelCount += 1; }, speak: function (utterance) { this.utterances.push(utterance); } };
+  class FakeUtterance {
+    constructor(text) { this.text = text; }
+  }
   const window = {
     CallGuardDetector: detectorOverride || detector,
     CallGuardScenarios: scenariosOverride || scenarios,
     location: { protocol: "https:" },
     setTimeout: setTimeout,
-    clearTimeout: clearTimeout
+    clearTimeout: clearTimeout,
+    SpeechRecognition: FakeRecognition,
+    speechSynthesis: speech,
+    SpeechSynthesisUtterance: FakeUtterance
   };
+  if (options.noRecognition) delete window.SpeechRecognition;
+  if (options.noSpeechSynthesis) {
+    delete window.speechSynthesis;
+    delete window.SpeechSynthesisUtterance;
+  }
   const navigator = { serviceWorker: { register: function () { return Promise.resolve({}); } } };
   const source = fs.readFileSync(require.resolve("../js/ui.js"), "utf8");
-  vm.runInNewContext(source, { document: document, window: window, navigator: navigator });
-  return { elements: elements, document: document, createdTags: createdTags };
+  vm.runInNewContext(source, { document: document, window: window, navigator: navigator, Event: Event });
+  return {
+    elements: elements,
+    document: document,
+    createdTags: createdTags,
+    recognitionInstances: recognitionInstances,
+    get recognitionCount() { return recognitionCount; },
+    speech: speech
+  };
 }
 
 test("presets render as safe buttons and rapid clicks cannot append stale results", async function () {
   const page = createPage();
   const elements = page.elements;
   assert.equal(elements["preset-list"].children.length, 5);
-  const digitalButton = elements["preset-list"].children[0].children[0];
-  const bankButton = elements["preset-list"].children[1].children[0];
+  const digitalButton = elements["preset-list"].children[0];
+  const bankButton = elements["preset-list"].children[1];
 
   digitalButton.click();
   assert.equal(elements["result-badge"].textContent, "Scam Likely");
@@ -138,7 +167,7 @@ test("untrusted scenario and detector strings are rendered as text, never parsed
     }
   };
   const page = createPage(maliciousDetector, maliciousScenarios);
-  const button = page.elements["preset-list"].children[0].children[0];
+  const button = page.elements["preset-list"].children[0];
   assert.equal(button.textContent, payload);
   button.click();
   assert.equal(page.elements.verdict.textContent, payload);
@@ -147,4 +176,100 @@ test("untrusted scenario and detector strings are rendered as text, never parsed
   assert.equal(page.createdTags.includes("img"), false);
   assert.equal(page.createdTags.includes("script"), false);
   assert.equal(fs.readFileSync(require.resolve("../js/ui.js"), "utf8").includes("innerHTML"), false);
+});
+
+test("microphone rapid clicks reuse recognition and no-speech stays calm", function () {
+  const page = createPage();
+  const mic = page.elements["microphone-button"];
+  mic.click();
+  assert.equal(page.recognitionCount, 1);
+  assert.equal(mic.getAttribute("aria-pressed"), "true");
+  page.recognitionInstances[0].onerror({ error: "no-speech" });
+  assert.match(page.elements["voice-status"].textContent, /didn't hear speech/i);
+  assert.equal(mic.disabled, false);
+  mic.click();
+  assert.equal(page.recognitionCount, 1);
+  assert.equal(page.recognitionInstances[0].stopCount, 1);
+});
+
+test("final speech appends once and changing presets stops listening", function () {
+  const page = createPage();
+  const input = page.elements["message-input"];
+  page.elements["microphone-button"].click();
+  const first = { isFinal: true, 0: { transcript: "Please call" } };
+  const second = { isFinal: true, 0: { transcript: "the bank" } };
+  const recognition = page.recognitionInstances[0];
+  recognition.onresult({ resultIndex: 0, results: [first] });
+  recognition.onresult({ resultIndex: 1, results: [first, second] });
+  assert.equal(input.value, "Please call the bank");
+
+  page.elements["preset-list"].children[1].click();
+  assert.equal(recognition.stopCount, 1);
+  assert.equal(input.value, scenarios[1].message);
+});
+
+test("Clear and Escape stop microphone and cancel spoken guidance", function () {
+  const page = createPage();
+  const elements = page.elements;
+  elements["microphone-button"].click();
+  elements["speech-guidance-button"].click();
+  elements["message-input"].value = "CBI says act now and share your OTP.";
+  elements["analyze-button"].click();
+  assert.equal(page.speech.utterances.length, 1);
+  const cancelCount = page.speech.cancelCount;
+  elements["clear-button"].click();
+  assert.ok(page.speech.cancelCount > cancelCount);
+  assert.equal(elements["message-input"].value, "");
+  assert.equal(elements["microphone-button"].getAttribute("aria-pressed"), "false");
+  assert.match(elements["status-announcer"].textContent, /cleared/i);
+  elements["microphone-button"].click();
+  elements["message-input"].value = "CBI says act now.";
+  elements["analyze-button"].click();
+  const escapeCancelCount = page.speech.cancelCount;
+  page.document.dispatch("keydown", { key: "Escape" });
+  assert.ok(page.speech.cancelCount > escapeCancelCount);
+  assert.equal(elements["microphone-button"].getAttribute("aria-pressed"), "false");
+  assert.equal(elements["message-input"].value, "");
+});
+
+test("new analysis cancels the previous spoken result", async function () {
+  const page = createPage();
+  const elements = page.elements;
+  elements["speech-guidance-button"].click();
+  elements["message-input"].value = "CBI says act now.";
+  elements["analyze-button"].click();
+  assert.equal(page.speech.utterances.length, 1);
+  const cancelCount = page.speech.cancelCount;
+  await new Promise(function (resolve) { setTimeout(resolve, 240); });
+  elements["message-input"].value = "Share your OTP.";
+  elements["analyze-button"].click();
+  assert.ok(page.speech.cancelCount > cancelCount);
+  assert.equal(page.speech.utterances.length, 2);
+});
+
+test("denied microphone permission and speech synthesis errors are announced safely", function () {
+  const page = createPage();
+  const mic = page.elements["microphone-button"];
+  mic.click();
+  page.recognitionInstances[0].onerror({ error: "not-allowed" });
+  assert.match(page.elements["voice-status"].textContent, /access was denied/i);
+  page.recognitionInstances[0].onend();
+  assert.equal(mic.disabled, false);
+
+  page.elements["speech-guidance-button"].click();
+  page.elements["message-input"].value = "CBI says act now.";
+  page.elements["analyze-button"].click();
+  page.speech.utterances[0].onerror({ error: "audio-busy" });
+  assert.match(page.elements["voice-status"].textContent, /couldn't play/i);
+});
+
+test("missing browser voice APIs leave text analysis available", function () {
+  const page = createPage(undefined, undefined, { noRecognition: true, noSpeechSynthesis: true });
+  assert.equal(page.elements["microphone-button"].disabled, true);
+  assert.equal(page.elements["speech-guidance-button"].disabled, true);
+  assert.equal(page.elements["analyze-button"].disabled, false);
+  assert.match(page.elements["voice-status"].textContent, /isn't supported/i);
+  page.elements["message-input"].value = "CBI says act now.";
+  page.elements["analyze-button"].click();
+  assert.equal(page.elements["result-badge"].textContent, "High Risk");
 });

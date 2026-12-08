@@ -33,7 +33,7 @@
       id: "benign-delivery",
       label: "Courier update",
       description: "Routine delivery window with no payment request",
-      expectedTier: "Caution",
+      expectedTier: "Likely Safe",
       message: "Your courier delivery window is within 2 hours. No payment is needed by message. Call me back soon if this time does not work for you."
     }),
     Object.freeze({

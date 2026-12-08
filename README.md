@@ -1,56 +1,63 @@
-# CallGuard AI (`callguard-ai`)
+# CallGuard AI
 
-## Project Overview
+CallGuard is a browser-based scam-awareness checker focused on **The Hook**: pressure tactics such as false authority, urgent deadlines, secrecy, requests for money or verification codes, and remote-access instructions. The goal is to pick one problem, go deep, and give people who may feel rushed a clear next step.
 
-`callguard-ai` is a browser-based scam awareness tool. It checks suspicious messages and call transcripts for the pressure tactics scammers use to rush or isolate people before they can verify a request. Its focus is **The Hook**: urgent deadlines, secrecy demands, authority and digital-arrest or bank-KYC impersonation, and pressure to send money, share an OTP, or install remote-access software.
+CallGuard is an informational screening aid. It can miss scams or flag legitimate messages; a result does not prove that a message is safe.
 
-Paste a suspicious message or call transcript to get a risk rating, an explanation of the warning signs, and calm, numbered next steps. Analysis runs locally in the browser. The result is a screening aid: it cannot prove a message is safe or identify every scam.
+## Use the checker
 
-## Features
+The streamlined page keeps the main workflow together:
 
-- Detects weighted authority, urgency, payment or credential, and secrecy signals.
-- Normalizes common obfuscation and typos, while limiting analysis to 8,000 characters.
-- Reduces false alarms for benign urgency and suppresses warning phrases used as protective advice or clearly framed scam examples.
-- Includes examples for digital-arrest, bank KYC, cloned-relative emergencies, benign courier updates, and empty input.
-- Renders pasted content as text, with accessible risk badges, plain-English explanations, keyboard shortcuts, and practical safety steps.
-- Works offline after the app shell has been cached by the service worker.
+1. Type or paste a suspicious message or call transcript, or select a one-click example.
+2. Optionally start the microphone to append finalized speech transcripts to the message field. You can edit the transcript before analyzing it.
+3. Select **Analyze message** or use **Ctrl/Cmd + Enter**. Press **Esc** or select **Clear** to reset the page.
+4. Review the verdict, **Why this was flagged**, and the numbered **What to do right now** steps.
+5. Optionally turn on spoken guidance to hear the verdict, summary, and first two actions. **Stop / Mute** cancels current playback.
 
-## Live Demo & Repository
+## Browser and device support
 
-- Live demo: [https://callguard-roan.vercel.app/](https://callguard-roan.vercel.app/)
-- Public GitHub repository: [SumedhPatil1507/callguard-ai](https://github.com/SumedhPatil1507/callguard-ai)
+- Microphone transcription uses `SpeechRecognition` or `webkitSpeechRecognition`. Browser support varies, and some browsers do not provide speech recognition.
+- Microphone access normally requires a secure context, such as HTTPS or `localhost`, and the user must grant permission. Mobile browser support, permission prompts, and recognition quality vary by browser and device.
+- The browser's speech-recognition service may send audio to the browser vendor or its speech provider. CallGuard does not control that service or guarantee that audio stays on the device. Check the browser's privacy information before using the microphone.
+- Spoken guidance uses the browser's `speechSynthesis` and `SpeechSynthesisUtterance` APIs. Availability, installed English voices, and playback behavior vary by device. If unavailable, the written result remains usable.
+- The text detector itself works offline. Microphone recognition may require an internet connection and may not work offline; speech playback depends on available browser voices.
 
-## Who It Is Built For & UX Design
+## Privacy and security
 
-The interface is calm, high contrast, and written in plain English for people who may be scared, rushed, or less familiar with technology: elderly parents, first-time smartphone users, students, and job seekers. Keyboard shortcuts are **Ctrl/Cmd + Enter** to analyze and **Esc** to clear. Text labels and badges identify each risk tier without relying on color. Results include plain-English **Why this was flagged** explanations and numbered **What to do right now** guidance.
+- Message text is analyzed by deterministic JavaScript rules in the browser. The detector makes no network requests and sends no message text to a CallGuard server.
+- The repository contains no API keys or secrets, and the client code does not require credentials.
+- Microphone audio follows the browser's speech-recognition implementation, which can use a remote provider as described above. Use typed or pasted text if you do not want to use that service.
+- Dynamic results are rendered as text, not interpreted as HTML. Do not enter passwords, one-time codes, payment details, or other secrets into the checker.
 
-## Architecture, Reliability & Security
+## Detection and offline mode
 
-- Zero-build static HTML, CSS, and vanilla JavaScript. There are no external runtime dependencies, fonts, icons, or network calls in message analysis.
-- The detector applies deterministic weighted rules for scam hooks, normalizes common obfuscation and typos, suppresses matches in protective advice and clearly framed scam examples, and analyzes at most 8,000 characters.
-- The UI inserts dynamic content with `textContent`, helping prevent pasted text from being interpreted as HTML or script.
-- A service worker caches the app shell after a successful first load on HTTPS or localhost. Analysis then runs in the browser and does not depend on a remote service.
-- `vercel.json` configures static serving and security headers, including a restrictive Content Security Policy, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy`.
+The detector checks authority, urgency, payment or credential, and secrecy signals. It normalizes common obfuscation and typos, limits analysis to 8,000 characters, and suppresses some matches in protective advice, educational examples, and routine delivery or appointment timing.
 
-## Test Scenarios & Local Verification
+The app uses static HTML, CSS, and JavaScript with no external runtime libraries, fonts, or API services. On HTTPS or `localhost`, the service worker caches `/`, `index.html`, the stylesheet, and the local JavaScript files after the first successful load. The text detector can then run without a network connection. Browser speech recognition may still need a network connection.
 
-Built-in examples cover a digital-arrest scam, a bank KYC scam, a cloned-relative emergency, a benign courier delivery reminder, and empty input. Detector checks also exercise benign urgency, obfuscated text, protective advice, unexpected input, and bounded processing.
+## Run locally and verify
 
-With Node.js installed, run these commands from the repository root:
+Serve the repository root on `localhost`, for example:
 
 ```sh
-node --check js/detector.js js/ui.js js/scenarios.js
+python -m http.server 8000
+```
+
+Then open <http://localhost:8000>. Use Node.js from the repository root to check syntax and run detector tests:
+
+```sh
+node --check js/detector.js js/ui.js js/scenarios.js sw.js tests/detector.test.js
 node tests/detector.test.js
 ```
 
-To run the full built-in verification suite, including presets and UI regression checks:
+The tests use Node.js built-in modules and have no third-party dependencies. To run the complete detector, preset, and UI regression suite:
 
 ```sh
+node --test tests/*.test.js
 node tests/run-tests.js
 ```
 
-For a local browser preview, serve the repository root with a static server, such as `python -m http.server 8000`, then open <http://localhost:8000>.
+## Project links
 
-## Disclaimer
-
-`callguard-ai` supports scam awareness and rapid verification. It does not replace official law enforcement, cybercrime portals, or bank security teams. Verify unexpected requests using contact details obtained independently from a trusted source.
+- Live demo: [callguard-roan.vercel.app](https://callguard-roan.vercel.app/)
+- Repository: [SumedhPatil1507/callguard-ai](https://github.com/SumedhPatil1507/callguard-ai)

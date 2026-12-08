@@ -15,6 +15,10 @@
     const input = document.getElementById("message-input");
     const analyzeButton = document.getElementById("analyze-button");
     const clearButton = document.getElementById("clear-button");
+    const microphoneButton = document.getElementById("microphone-button");
+    const speechGuidanceButton = document.getElementById("speech-guidance-button");
+    const speechStopButton = document.getElementById("speech-stop-button");
+    const voiceStatus = document.getElementById("voice-status");
     const presetList = document.getElementById("preset-list");
     const resultPanel = document.getElementById("result-panel");
     const resultIcon = document.getElementById("result-icon");
@@ -28,7 +32,7 @@
     const detector = window.CallGuardDetector;
     const scenarios = window.CallGuardScenarios;
 
-    if (!input || !analyzeButton || !clearButton || !presetList || !resultPanel || !resultIcon || !resultBadge || !verdict || !explanation || !matchesList || !actionsList || !announcer || !characterCount || !detector || typeof detector.analyze !== "function") return;
+    if (!input || !analyzeButton || !clearButton || !microphoneButton || !speechGuidanceButton || !speechStopButton || !voiceStatus || !presetList || !resultPanel || !resultIcon || !resultBadge || !verdict || !explanation || !matchesList || !actionsList || !announcer || !characterCount || !detector || typeof detector.analyze !== "function") return;
     if (document.documentElement.dataset.callGuardReady === "true") return;
     document.documentElement.dataset.callGuardReady = "true";
 
@@ -38,6 +42,13 @@
     let unlockTimer = 0;
     let controlsLocked = false;
     let presetButtons = [];
+    let recognition = null;
+    let recognitionState = "idle";
+    let recognitionMessage = "";
+    let spokenGuidanceEnabled = false;
+    let speechRequestId = 0;
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const speechAvailable = Boolean(window.speechSynthesis && typeof window.speechSynthesis.speak === "function" && typeof window.speechSynthesis.cancel === "function" && typeof window.SpeechSynthesisUtterance === "function");
 
     function safeText(value, fallback) {
       return typeof value === "string" ? value : (fallback || "");
@@ -45,6 +56,140 @@
 
     function announce(message) {
       announcer.textContent = safeText(message);
+    }
+
+    function announceVoice(message) {
+      const text = safeText(message);
+      voiceStatus.textContent = text;
+      voiceStatus.hidden = !text;
+      announce(text);
+    }
+
+    function cancelSpokenGuidance() {
+      speechRequestId += 1;
+      if (!window.speechSynthesis) return;
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_error) {
+        // Some browsers can reject speech calls while their audio service starts or exits.
+      }
+    }
+
+    function speakCurrentResult() {
+      if (!spokenGuidanceEnabled || !speechAvailable || resultPanel.hidden) return;
+      const actionItems = actionsList.querySelectorAll("li");
+      const spokenActions = Array.prototype.slice.call(actionItems, 0, 2).map(function (item) { return item.textContent; });
+      const guidance = [verdict.textContent, explanation.textContent].concat(spokenActions).filter(Boolean).join(". ");
+      if (!guidance) return;
+      const requestId = ++speechRequestId;
+      try {
+        const utterance = new window.SpeechSynthesisUtterance(guidance);
+        utterance.lang = "en-US";
+        utterance.onerror = function (event) {
+          const error = safeText(event && event.error, "");
+          if (requestId !== speechRequestId || !spokenGuidanceEnabled || error === "canceled" || error === "interrupted") return;
+          announceVoice("Spoken guidance couldn't play. You can read the result and steps on screen.");
+        };
+        window.speechSynthesis.speak(utterance);
+      } catch (_error) {
+        announceVoice("Spoken guidance couldn't start. You can read the result and steps on screen.");
+      }
+    }
+
+    function updateMicrophoneButton(listening, disabled) {
+      microphoneButton.disabled = Boolean(disabled) || !Recognition;
+      microphoneButton.setAttribute("aria-pressed", listening ? "true" : "false");
+      microphoneButton.textContent = listening ? "Stop microphone" : "Start microphone";
+      microphoneButton.setAttribute("aria-label", listening ? "Stop microphone transcription" : "Start microphone transcription");
+    }
+
+    function stopMicrophone(shouldAnnounce) {
+      if (recognitionState === "idle") return;
+      recognitionState = "stopping";
+      updateMicrophoneButton(false, true);
+      try {
+        if (recognition) recognition.stop();
+        if (shouldAnnounce) announceVoice("Microphone transcription stopped.");
+      } catch (_error) {
+        recognitionState = "idle";
+        updateMicrophoneButton(false, false);
+        if (shouldAnnounce) announceVoice("Microphone transcription has stopped.");
+      }
+    }
+
+    function startMicrophone() {
+      if (!Recognition) {
+        announceVoice("Microphone speech recognition isn't supported in this browser. You can type or paste the message instead.");
+        return;
+      }
+      if (recognitionState !== "idle") return;
+      if (!recognition) {
+        try {
+          recognition = new Recognition();
+          recognition.continuous = true;
+          recognition.interimResults = true;
+          recognition.lang = "en-US";
+          recognition.onstart = function () {
+            if (recognitionState !== "starting") return;
+            recognitionState = "listening";
+            updateMicrophoneButton(true, false);
+            announceVoice("Listening. Speak when you're ready.");
+          };
+          recognition.onresult = function (event) {
+            if (recognitionState !== "starting" && recognitionState !== "listening") return;
+            let finalizedText = "";
+            for (let index = event.resultIndex; index < event.results.length; index += 1) {
+              const result = event.results[index];
+              if (result.isFinal && result[0] && result[0].transcript) finalizedText += result[0].transcript;
+            }
+            if (!finalizedText) return;
+            const separator = input.value && !/\s$/.test(input.value) ? " " : "";
+            input.value = (input.value + separator + finalizedText.trim()).slice(0, maxInputLength);
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          };
+          recognition.onerror = function (event) {
+            const error = safeText(event && event.error, "");
+            if (error === "aborted") return;
+            if (error === "no-speech") {
+              announceVoice("I didn't hear speech just now. The microphone is still listening.");
+              return;
+            } else if (error === "not-allowed" || error === "service-not-allowed" || error === "permission-denied") {
+              recognitionMessage = "Microphone access was denied. Allow microphone access in your browser, or type the message instead.";
+            } else {
+              recognitionMessage = "Microphone transcription had a problem. You can try again or type the message instead.";
+            }
+            announceVoice(recognitionMessage);
+            recognitionState = "stopping";
+            updateMicrophoneButton(false, true);
+          };
+          recognition.onend = function () {
+            const wasStopping = recognitionState === "stopping";
+            recognitionState = "idle";
+            updateMicrophoneButton(false, false);
+            if (recognitionMessage) {
+              announceVoice(recognitionMessage);
+              recognitionMessage = "";
+            } else if (!wasStopping) {
+              announceVoice("Microphone transcription ended. Start it again whenever you're ready.");
+            }
+          };
+        } catch (_error) {
+          recognition = null;
+          announceVoice("Microphone transcription couldn't start. You can type or paste the message instead.");
+          return;
+        }
+      }
+      recognitionState = "starting";
+      recognitionMessage = "";
+      updateMicrophoneButton(true, false);
+      announceVoice("Starting microphone transcription.");
+      try {
+        recognition.start();
+      } catch (_error) {
+        recognitionState = "idle";
+        updateMicrophoneButton(false, false);
+        announceVoice("Microphone transcription couldn't start. Check microphone access or type the message instead.");
+      }
     }
 
     function updateCharacterCount() {
@@ -119,6 +264,7 @@
     }
 
     function evaluateCurrentInput() {
+      cancelSpokenGuidance();
       input.value = input.value.slice(0, maxInputLength);
       updateCharacterCount();
       try {
@@ -135,6 +281,7 @@
           ]
         });
       }
+      speakCurrentResult();
     }
 
     function unlockControls() {
@@ -163,11 +310,15 @@
     function clearAll() {
       window.clearTimeout(debounceTimer);
       window.clearTimeout(unlockTimer);
+      stopMicrophone(false);
+      recognitionMessage = "";
+      cancelSpokenGuidance();
       input.value = "";
       updateCharacterCount();
       setActivePreset("");
       resetResultContent();
       unlockControls();
+      announceVoice("");
       announce("Message and results cleared.");
       input.focus();
     }
@@ -195,27 +346,17 @@
         if (!scenario || typeof scenario.id !== "string" || !/^[a-z0-9-]{1,64}$/.test(scenario.id) || seenIds[scenario.id] || typeof scenario.label !== "string" || typeof scenario.message !== "string") return;
         seenIds[scenario.id] = true;
 
-        const option = document.createElement("div");
-        option.className = "preset-option";
         const button = document.createElement("button");
         button.type = "button";
         button.className = "preset-button";
         button.textContent = scenario.label;
         button.setAttribute("aria-pressed", "false");
         button.setAttribute("aria-label", scenario.label + ". " + safeText(scenario.description));
-        option.appendChild(button);
-
-        if (typeof scenario.expectedTier === "string") {
-          const hint = document.createElement("span");
-          hint.className = "preset-hint";
-          hint.textContent = scenario.expectedTier === "EMPTY" ? "Prompt state" : "Example: " + scenario.expectedTier;
-          option.appendChild(hint);
-        }
-
-        presetList.appendChild(option);
+        presetList.appendChild(button);
         const entry = { id: scenario.id, button: button, message: scenario.message };
         presetButtons.push(entry);
         button.addEventListener("click", function () {
+          stopMicrophone(false);
           if (!lockControls()) return;
           window.clearTimeout(debounceTimer);
           input.value = entry.message.slice(0, maxInputLength);
@@ -229,6 +370,30 @@
 
     analyzeButton.addEventListener("click", analyzeFromControl);
     clearButton.addEventListener("click", clearAll);
+    updateMicrophoneButton(false, false);
+    speechGuidanceButton.disabled = !speechAvailable;
+    speechStopButton.disabled = !speechAvailable;
+    if (!speechAvailable) {
+      speechGuidanceButton.setAttribute("aria-label", "Spoken guidance is not supported in this browser");
+      speechStopButton.disabled = true;
+    }
+    microphoneButton.addEventListener("click", function () {
+      if (recognitionState === "starting" || recognitionState === "listening") stopMicrophone(true);
+      else if (recognitionState === "idle") startMicrophone();
+    });
+    speechGuidanceButton.addEventListener("click", function () {
+      if (!speechAvailable) return;
+      spokenGuidanceEnabled = !spokenGuidanceEnabled;
+      speechGuidanceButton.setAttribute("aria-pressed", spokenGuidanceEnabled ? "true" : "false");
+      speechGuidanceButton.textContent = spokenGuidanceEnabled ? "Spoken guidance: On" : "Spoken guidance: Off";
+      speechGuidanceButton.setAttribute("aria-label", spokenGuidanceEnabled ? "Turn spoken guidance off" : "Turn spoken guidance on");
+      if (spokenGuidanceEnabled) speakCurrentResult();
+      else cancelSpokenGuidance();
+    });
+    speechStopButton.addEventListener("click", function () {
+      cancelSpokenGuidance();
+      if (spokenGuidanceEnabled) announceVoice("Spoken guidance stopped. Turn it back on whenever you're ready.");
+    });
     input.addEventListener("input", queueAnalysis);
     input.addEventListener("keydown", function (event) {
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
@@ -242,6 +407,11 @@
         clearAll();
       }
     });
+
+    const unavailableFeatures = [];
+    if (!Recognition) unavailableFeatures.push("Microphone speech recognition isn't supported here; you can type or paste a message.");
+    if (!speechAvailable) unavailableFeatures.push("Spoken guidance isn't supported here; results remain available on screen.");
+    if (unavailableFeatures.length) announceVoice(unavailableFeatures.join(" "));
 
     buildPresets();
 

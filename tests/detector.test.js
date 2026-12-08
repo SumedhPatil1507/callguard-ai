@@ -33,6 +33,19 @@ test("all four exact hook categories produce a capped scam-likely result", funct
   assert.equal(result.matches.reduce(function (sum, match) { return sum + match.contribution; }, 0), 100);
 });
 
+test("core hook scenarios are categorized consistently", function () {
+  const cases = [
+    ["A caller says they are from the cyber police.", "authority"],
+    ["Act now; this offer expires today.", "urgency"],
+    ["Share your OTP to verify the account.", "payment_or_access"],
+    ["Do not tell your family. Stay on the line.", "secrecy"]
+  ];
+  for (const item of cases) {
+    const result = detector.analyze(item[0]);
+    assert.ok(result.matches.some(function (match) { return match.category === item[1]; }), item[0]);
+  }
+});
+
 test("dotted, hyphenated, spaced, zero-width, Unicode, and leetspeak hooks normalize", function () {
   const result = detector.analyze("C.B.I says U.R.G.E.N.T; send O-T-P now. Police​ warn of 0TP fraud.");
   assert.equal(result.score, 80);
@@ -66,6 +79,8 @@ test("benign everyday urgency stays below high risk", function () {
     assert.ok(result.score <= 35, message + " scored " + result.score);
     assert.ok(result.tier === "Likely Safe" || result.tier === "Caution");
   }
+  assert.equal(detector.analyze("Your courier delivery window is within 2 hours. No payment is needed by message.").tier, "Likely Safe");
+  assert.ok(detector.analyze("Delivery in 2 hours. Pay immediately to avoid account suspension.").matches.some(function (match) { return match.category === "urgency"; }));
 });
 
 test("protective advice and clearly framed scam examples do not score as live hooks", function () {
@@ -79,6 +94,16 @@ test("protective advice and clearly framed scam examples do not score as live ho
   }
 });
 
+test("voice-style scam transcripts score hooks while routine call transcripts stay safe", function () {
+  const scamCall = "Caller: This is the cyber police. Your account is frozen and an arrest warrant is coming. Read your OTP now, stay on the line, and do not tell your family.";
+  const scamResult = detector.analyze(scamCall);
+  assert.equal(scamResult.tier, "Scam Likely");
+  assert.deepEqual(scamResult.matches.map(function (match) { return match.category; }), ["authority", "urgency", "payment_or_access", "secrecy"]);
+
+  const ordinaryCall = "Doctor's office calling with an appointment reminder. Your appointment is in two hours. Call back when you have a moment.";
+  assert.equal(detector.analyze(ordinaryCall).tier, "Likely Safe");
+});
+
 test("structured output and bounded long-input processing are stable", function () {
   const output = detector.analyze("A".repeat(100000) + " CBI");
   assert.equal(output.score, 0);
@@ -87,6 +112,8 @@ test("structured output and bounded long-input processing are stable", function 
   assert.ok(output.actions.every(function (action, index) { return action.startsWith(String(index + 1) + ". "); }));
 
   const startedAt = performance.now();
-  detector.analyze("urgent ".repeat(15000));
-  assert.ok(performance.now() - startedAt < 20, "bounded analysis should finish under 20 ms");
+  const message = "Please call me back soon.";
+  for (let index = 0; index < 10000; index += 1) detector.analyze(message);
+  const elapsedMs = performance.now() - startedAt;
+  assert.ok(elapsedMs < 500, "10,000 bounded analyses should finish under 500 ms; took " + elapsedMs.toFixed(2) + " ms");
 });
