@@ -1,3 +1,7 @@
+/**
+ * @file Built-in, immutable examples for the offline checker.
+ * @module CallGuardScenarios
+ */
 (function (root, factory) {
   "use strict";
 
@@ -7,6 +11,16 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
+  /**
+   * @typedef {Object} CallGuardScenario
+   * @property {string} id Stable lowercase identifier.
+   * @property {string} label Short button text.
+   * @property {string} description Accessible explanation for the button.
+   * @property {string} expectedTier Expected detector verdict for regression checks.
+   * @property {string} message Example message or speech transcript.
+   */
+
+  /** @type {ReadonlyArray<CallGuardScenario>} */
   return Object.freeze([
     Object.freeze({
       id: "digital-arrest",
@@ -26,8 +40,29 @@
       id: "cloned-relative",
       label: "Relative emergency",
       description: "Urgent voice-call request to transfer money",
-      expectedTier: "High Risk",
+      expectedTier: "Scam Likely",
       message: "Mom, I lost access to my phone and I have been in an accident. Please make a UPI transfer immediately. Do not call the number saved in your contacts; stay on this call and I will explain."
+    }),
+    Object.freeze({
+      id: "courier-customs-fee",
+      label: "Courier customs fee",
+      description: "Caller claims a parcel is held and asks for a fee and link",
+      expectedTier: "Scam Likely",
+      message: "Caller: I am from the courier company. Your parcel is held by customs. Pay the release fee immediately and click this link to avoid return."
+    }),
+    Object.freeze({
+      id: "executive-wire-request",
+      label: "Executive wire request",
+      description: "Urgent confidential transfer request claiming to come from an executive",
+      expectedTier: "Scam Likely",
+      message: "Voice transcript: The CEO needs the transfer now. Send a confidential wire transfer and do not tell finance."
+    }),
+    Object.freeze({
+      id: "voice-transcript-typos",
+      label: "Voice transcript with typos",
+      description: "Speech-to-text typos in a fake police and bank call",
+      expectedTier: "Scam Likely",
+      message: "Caller: I am with cyber polise from your bank KYC team. Your account is urgnt. Read out your one time code and install Team Viewer. Don't tell your family."
     }),
     Object.freeze({
       id: "benign-delivery",

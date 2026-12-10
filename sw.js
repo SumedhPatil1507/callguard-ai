@@ -1,6 +1,10 @@
+/**
+ * @file Same-origin static app-shell cache. Runtime detector analysis does not
+ * use fetch or depend on a network connection.
+ */
 "use strict";
 
-const CACHE_NAME = "callguard-shell-v2";
+const CACHE_NAME = "callguard-shell-v3";
 const APP_FILES = [
   "/",
   "/index.html",
@@ -11,6 +15,7 @@ const APP_FILES = [
 ];
 const APP_PATHS = new Set(APP_FILES);
 
+/** Cache all local app modules before activating the worker. */
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -19,6 +24,7 @@ self.addEventListener("install", function (event) {
   );
 });
 
+/** Remove older CallGuard shell caches and take control of open pages. */
 self.addEventListener("activate", function (event) {
   event.waitUntil(
     caches.keys()
@@ -31,6 +37,11 @@ self.addEventListener("activate", function (event) {
   );
 });
 
+/**
+ * Serve only allowlisted, same-origin app files from cache first. A missing
+ * document can fall back to cached HTML; a missing script or style gets a
+ * plain 503 response instead of invalid HTML.
+ */
 self.addEventListener("fetch", function (event) {
   const request = event.request;
   const url = new URL(request.url);
@@ -40,14 +51,17 @@ self.addEventListener("fetch", function (event) {
     caches.match(request).then(function (cached) {
       if (cached) return cached;
       return fetch(request).then(function (response) {
-        if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(function (cache) { cache.put(request, copy); });
-        }
-        return response;
+        if (!response || !response.ok) return response;
+        const copy = response.clone();
+        return caches.open(CACHE_NAME)
+          .then(function (cache) { return cache.put(request, copy); })
+          .catch(function () { /* Return the network response even if storage is unavailable. */ })
+          .then(function () { return response; });
       }).catch(function () {
-        return caches.match("/index.html").then(function (fallback) {
-          return fallback || new Response("CallGuard is offline. Reload after connecting once to cache the app.", {
+        const isDocument = url.pathname === "/" || url.pathname === "/index.html";
+        const fallback = isDocument ? caches.match("/index.html") : Promise.resolve(null);
+        return fallback.then(function (cachedDocument) {
+          return cachedDocument || new Response("This CallGuard file is not available offline. Reconnect and reload the app.", {
             status: 503,
             headers: { "Content-Type": "text/plain; charset=utf-8" }
           });

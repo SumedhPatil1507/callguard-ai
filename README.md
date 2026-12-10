@@ -25,13 +25,16 @@ The streamlined page keeps the main workflow together:
 ## Privacy and security
 
 - Message text is analyzed by deterministic JavaScript rules in the browser. The detector makes no network requests and sends no message text to a CallGuard server.
+- The core page has no analytics, advertising pixels, external scripts, or third-party runtime resources. The service worker only fetches allowlisted same-origin app files when they are not cached.
 - The repository contains no API keys or secrets, and the client code does not require credentials.
 - Microphone audio follows the browser's speech-recognition implementation, which can use a remote provider as described above. Use typed or pasted text if you do not want to use that service.
 - Dynamic results are rendered as text, not interpreted as HTML. Do not enter passwords, one-time codes, payment details, or other secrets into the checker.
 
 ## Detection and offline mode
 
-The detector checks authority, urgency, payment or credential, and secrecy signals. It normalizes common obfuscation and typos, limits analysis to 8,000 characters, and suppresses some matches in protective advice, educational examples, and routine delivery or appointment timing.
+The detector checks authority impersonation, coercive urgency, credential and payment requests, remote-access and link pressure, and secrecy or isolation. It includes courier, executive-transfer, relative-emergency, and voice-transcript examples with common speech-to-text errors. It normalizes common obfuscation and typos, limits analysis to 8,000 characters, and suppresses some matches in protective advice, educational examples, and routine delivery or appointment timing.
+
+`js/detector.js` exports a documented `analyze(input)` function. Its result includes `score`, `tier`, `label`, `summary`, `matches`, numbered `actions`, and `meta`. Each match identifies its category and tactic, the matched wording, confidence and score contribution, a plain-English reason, and a recommended verification step. The analyzer is deterministic and has no DOM, storage, or network dependencies. `js/scenarios.js` exports a frozen array of documented example records; `js/ui.js` renders them and results with text nodes and `textContent`.
 
 The app uses static HTML, CSS, and JavaScript with no external runtime libraries, fonts, or API services. On HTTPS or `localhost`, the service worker caches `/`, `index.html`, the stylesheet, and the local JavaScript files after the first successful load. The text detector can then run without a network connection. Browser speech recognition may still need a network connection.
 

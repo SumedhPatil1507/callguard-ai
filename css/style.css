@@ -1,3 +1,4 @@
+/* Local design tokens and layouts; no external fonts, stylesheets, or assets. */
 :root {
   color-scheme: light;
   --page: #f3f6f5;
@@ -102,6 +103,7 @@ kbd { padding: .05rem .3rem; border: 1px solid var(--line); border-radius: .25re
 .match-card { padding: .75rem .85rem; border: 1px solid var(--line); border-radius: .55rem; background: #fff; }
 .match-card h4 { margin-bottom: .2rem; font-size: .88rem; }
 .match-card p { margin-bottom: 0; color: var(--muted); font-size: .88rem; }
+.match-card .match-next-step { margin-top: .45rem; color: #174d30; font-weight: 650; }
 .match-card .matched-phrase { margin-top: .35rem; color: #31464b; font-size: .82rem; font-style: italic; overflow-wrap: anywhere; }
 .actions-section { margin-top: 1rem; padding: .95rem; border: 1px solid #b9c9c6; border-radius: .65rem; background: #edf4f2; }
 .actions-list { display: grid; gap: .55rem; margin: .65rem 0 0; padding: 0; list-style: none; counter-reset: steps; }

@@ -1,3 +1,7 @@
+/**
+ * @file Browser UI adapter for CallGuard. The UI calls the local detector,
+ * reads built-in scenarios, and uses native browser speech APIs when available.
+ */
 (function () {
   "use strict";
 
@@ -11,6 +15,7 @@
     EMPTY: { level: "empty", icon: "…" }
   });
 
+  /** @returns {void} Binds controls once and renders the preset buttons. */
   function initialize() {
     const input = document.getElementById("message-input");
     const analyzeButton = document.getElementById("analyze-button");
@@ -213,6 +218,11 @@
       resultPanel.hidden = true;
     }
 
+    /**
+     * Render a detector result using textContent and created elements only.
+     * @param {Object} result Detector result or safe fallback result.
+     * @returns {void}
+     */
     function renderResult(result) {
       const requestedTier = safeText(result && result.tier, "Caution");
       const tier = Object.prototype.hasOwnProperty.call(TIER_PRESENTATION, requestedTier) ? requestedTier : "Caution";
@@ -236,8 +246,14 @@
         heading.textContent = safeText(match.label, "Warning sign");
         card.appendChild(heading);
         const detail = document.createElement("p");
-        detail.textContent = safeText(match.whyItMatters, "This wording can be used to pressure someone into acting quickly.");
+        detail.textContent = safeText(match.reason, safeText(match.whyItMatters, "This wording can be used to pressure someone into acting quickly."));
         card.appendChild(detail);
+        if (typeof match.recommendedAction === "string" && match.recommendedAction) {
+          const nextStep = document.createElement("p");
+          nextStep.className = "match-next-step";
+          nextStep.textContent = "Safer check: " + match.recommendedAction;
+          card.appendChild(nextStep);
+        }
         if (typeof match.matchedText === "string" && match.matchedText) {
           const phrase = document.createElement("p");
           phrase.className = "matched-phrase";
@@ -263,6 +279,7 @@
       }
     }
 
+    /** @returns {void} Analyzes the current bounded textarea value locally. */
     function evaluateCurrentInput() {
       cancelSpokenGuidance();
       input.value = input.value.slice(0, maxInputLength);
@@ -307,6 +324,7 @@
       evaluateCurrentInput();
     }
 
+    /** @returns {void} Cancels voice output, stops recognition, and resets UI state. */
     function clearAll() {
       window.clearTimeout(debounceTimer);
       window.clearTimeout(unlockTimer);
@@ -336,6 +354,7 @@
       debounceTimer = window.setTimeout(evaluateCurrentInput, DEBOUNCE_MS);
     }
 
+    /** @returns {void} Creates one-click example buttons from validated scenarios. */
     function buildPresets() {
       presetList.replaceChildren();
       presetButtons = [];

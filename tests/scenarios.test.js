@@ -5,11 +5,14 @@ const assert = require("node:assert/strict");
 const scenarios = require("../js/scenarios.js");
 const detector = require("../js/detector.js");
 
-test("all five preset scenarios produce their documented result", function () {
+test("all built-in preset scenarios produce their documented result", function () {
   assert.deepEqual(scenarios.map(function (scenario) { return scenario.id; }), [
     "digital-arrest",
     "bank-kyc",
     "cloned-relative",
+    "courier-customs-fee",
+    "executive-wire-request",
+    "voice-transcript-typos",
     "benign-delivery",
     "empty-input"
   ]);

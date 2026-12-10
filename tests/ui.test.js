@@ -110,7 +110,7 @@ function createPage(detectorOverride, scenariosOverride, browserOptions) {
 test("presets render as safe buttons and rapid clicks cannot append stale results", async function () {
   const page = createPage();
   const elements = page.elements;
-  assert.equal(elements["preset-list"].children.length, 5);
+  assert.equal(elements["preset-list"].children.length, scenarios.length);
   const digitalButton = elements["preset-list"].children[0];
   const bankButton = elements["preset-list"].children[1];
 
@@ -125,7 +125,7 @@ test("presets render as safe buttons and rapid clicks cannot append stale result
   await new Promise(function (resolve) { setTimeout(resolve, 240); });
   bankButton.click();
   assert.equal(elements["result-badge"].textContent, "Scam Likely");
-  assert.equal(elements["matches-list"].children.length, 3);
+  assert.equal(elements["matches-list"].children.length, 4);
   assert.ok(elements["actions-list"].children.length > 0);
 });
 
@@ -272,4 +272,17 @@ test("missing browser voice APIs leave text analysis available", function () {
   page.elements["message-input"].value = "CBI says act now.";
   page.elements["analyze-button"].click();
   assert.equal(page.elements["result-badge"].textContent, "High Risk");
+});
+
+test("critical page assets have no third-party runtime or tracking calls", function () {
+  const html = fs.readFileSync(require.resolve("../index.html"), "utf8");
+  const detectorSource = fs.readFileSync(require.resolve("../js/detector.js"), "utf8");
+  const scenariosSource = fs.readFileSync(require.resolve("../js/scenarios.js"), "utf8");
+  const uiSource = fs.readFileSync(require.resolve("../js/ui.js"), "utf8");
+  const workerSource = fs.readFileSync(require.resolve("../sw.js"), "utf8");
+  assert.doesNotMatch(html, /<(?:script|link)[^>]+(?:src|href)=["']https?:\/\//i);
+  assert.doesNotMatch(html + uiSource, /google-analytics|gtag\(|segment\.com|hotjar|clarity\.ms|sendBeacon\(/i);
+  assert.doesNotMatch(detectorSource + scenariosSource, /fetch\(|XMLHttpRequest|sendBeacon\(/);
+  assert.match(workerSource, /url\.origin !== self\.location\.origin/);
+  assert.match(workerSource, /APP_PATHS\.has\(url\.pathname\)/);
 });

@@ -1,3 +1,8 @@
+/**
+ * @file Deterministic, dependency-free scam-hook detector. This module performs
+ * no DOM access, storage access, or network requests.
+ * @module CallGuardDetector
+ */
 (function (root, factory) {
   "use strict";
 
@@ -7,7 +12,30 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
+  /**
+   * @typedef {Object} DetectorMatch
+   * @property {string} category Stable category key for the detected tactic.
+   * @property {string} tactic Human-readable tactic name.
+   * @property {string} label Short signal label displayed in the results.
+   * @property {string} matchedText Normalized phrase that triggered this signal.
+   * @property {number} confidence Match confidence from 0 to 1.
+   * @property {number} contribution Points contributed before score capping.
+   * @property {string} reason Why this tactic can be risky.
+   * @property {string} recommendedAction A calm, specific verification step.
+   */
+  /**
+   * @typedef {Object} DetectorResult
+   * @property {number} score Integer risk score from 0 to 100.
+   * @property {string} tier One of EMPTY, Likely Safe, Caution, High Risk, or Scam Likely.
+   * @property {string} label Human-readable verdict.
+   * @property {string} summary Plain-English summary of the result.
+   * @property {DetectorMatch[]} matches Detected tactics in stable rule order.
+   * @property {string[]} actions Numbered safety actions.
+   * @property {{inputLength:number, processedLength:number, wasTruncated:boolean, rulesVersion:string}} meta Input and rules metadata.
+   */
+
   const MAX_INPUT_LENGTH = 8000;
+  const RULES_VERSION = "stage-03.0";
   const TIERS = Object.freeze([
     { min: 71, name: "Scam Likely" },
     { min: 41, name: "High Risk" },
@@ -23,39 +51,59 @@
       category: "authority",
       weight: 30,
       label: "Authority or institution impersonation",
+      tactic: "Authority or familiar-person impersonation",
       whyItMatters: "Scammers may borrow the names of officials or financial institutions to make demands feel compulsory.",
-      exact: ["digital arrest", "bank manager", "kyc department", "cyber cell", "cyber police", "central bureau of investigation", "customs", "magistrate", "police", "cbi", "rbi"],
-      variants: ["cyber crime unit", "cybercrime unit", "reserve bank of india", "bank kyc team", "kyc verification team", "officer from the police", "calling from the bank", "pol ice", "team claiming to be from the bank"],
-      fuzzyWords: ["digital", "arrest", "manager", "magistrate", "investigation", "cybercrime", "cybercell", "police"]
+      recommendedAction: "End the conversation and contact the named organization or person using a trusted number you find independently.",
+      exact: ["digital arrest", "bank manager", "kyc department", "cyber cell", "cyber police", "central bureau of investigation", "customs", "magistrate", "police", "cbi", "rbi", "your son was arrested", "your daughter was arrested", "your grandson was arrested", "your son is in an accident", "your daughter is in an accident", "ceo needs the transfer now"],
+      variants: ["cyber crime unit", "cybercrime unit", "reserve bank of india", "bank kyc team", "kyc verification team", "officer from the police", "calling from the bank", "pol ice", "team claiming to be from the bank", "delivery agent asks for payment", "courier company requests a fee", "package held by customs", "parcel held at customs", "parcel is held by customs", "package is held by customs", "i am your son", "this is your daughter", "lost access to my phone", "my phone was stolen", "ceo requests a confidential transfer", "ceo needs a confidential transfer", "chief executive requests urgent payment", "executive office wire request"],
+      fuzzyWords: ["digital", "arrest", "manager", "magistrate", "investigation", "cybercrime", "cybercell", "police", "executive", "customs", "courier"]
     }),
     Object.freeze({
       id: "urgency-deadline",
       category: "urgency",
       weight: 25,
       label: "Urgency or deadline pressure",
+      tactic: "Coercive urgency or threat",
       whyItMatters: "Artificial deadlines and threats are used to stop people from checking a request calmly.",
-      exact: ["immediately", "urgent", "within 2 hours", "within 24 hours", "last chance", "act now", "account blocked", "account suspended", "arrest warrant", "final warning", "urgent action required"],
-      variants: ["right away", "without delay", "within the next hour", "within a few hours", "within two hours", "within twenty four hours", "within 2 hrs", "within 24 hrs", "expires today", "limited time", "you will be arrested", "account will be blocked", "account will be suspended"],
+      recommendedAction: "Pause and verify the deadline through a contact method you find independently.",
+      exact: ["immediately", "urgent", "within 2 hours", "within 10 minutes", "within 24 hours", "last chance", "act now", "account blocked", "account suspended", "arrest warrant", "final warning", "urgent action required", "pay now"],
+      variants: ["right away", "without delay", "within the next hour", "within a few hours", "within two hours", "within twenty four hours", "within 2 hrs", "within 24 hrs", "expires today", "limited time", "you will be arrested", "account will be blocked", "account will be suspended", "before the police arrive", "the account will be closed today", "transfer the funds now", "needs the transfer now"],
       fuzzyWords: ["immediately", "urgent", "suspended", "blocked", "warrant", "chance", "warning", "expires", "deadline"]
     }),
     Object.freeze({
       id: "payment-credential-remote-access",
       category: "payment_or_access",
       weight: 25,
-      label: "Payment, verification-code, or remote-access pressure",
+      label: "Payment or verification-code pressure",
+      tactic: "Credential or payment request",
       whyItMatters: "A request to reveal a code, move money, or give device access can enable theft or account takeover.",
-      exact: ["one time password", "one time code", "otp", "cvv", "upi", "gift card", "transfer money", "send money", "anydesk", "teamviewer", "quicksupport", "screen share", "remote access", "pin"],
-      variants: ["share your code", "tell me the code", "read out the code", "enter your card details", "install a remote support app", "install this app", "share your screen", "move funds to a safe account", "make a test payment", "any desk", "team viewer", "quick support"],
-      fuzzyWords: ["password", "transfer", "anydesk", "teamviewer", "quicksupport", "remote", "payment", "giftcard"]
+      recommendedAction: "Do not share codes or payment details. Verify any payment request with your bank using its official app or a saved number.",
+      exact: ["one time password", "one time code", "otp", "cvv", "upi", "gift card", "transfer money", "send money", "bank transfer", "wire transfer", "verification fee", "security deposit", "release fee", "pin", "password"],
+      variants: ["share your code", "tell me the code", "read out the code", "enter your card details", "move funds to a safe account", "make a test payment", "pay a release fee", "send the verification fee"],
+      fuzzyWords: ["password", "transfer", "payment", "giftcard"]
+    }),
+    Object.freeze({
+      id: "remote-access-link-pressure",
+      category: "remote_access_or_link",
+      weight: 21,
+      label: "Remote-access or suspicious-link pressure",
+      tactic: "Remote access, app installation, or link pressure",
+      whyItMatters: "Unexpected links and remote-control apps can expose accounts, passwords, and device contents.",
+      recommendedAction: "Do not open the link or install the app. Go to the organization’s official app or website yourself.",
+      exact: ["anydesk", "teamviewer", "quicksupport", "remote access", "screen share", "share your screen", "click this link", "tap this link", "open this link", "verify through this link", "scan this qr code", "install this app", "download this app", "shortened link"],
+      variants: ["install a remote support app", "share your screen", "click the link to verify", "open the secure link", "install any desk", "install team viewer", "use this link to verify your account"],
+      fuzzyWords: ["anydesk", "teamviewer", "quicksupport", "remote"]
     }),
     Object.freeze({
       id: "secrecy-isolation",
       category: "secrecy",
       weight: 20,
       label: "Secrecy or isolation demand",
+      tactic: "Secrecy or isolation demand",
       whyItMatters: "Scammers often isolate people from trusted family, bank staff, or other sources of advice.",
+      recommendedAction: "End the call if you can, then speak with someone you trust before acting.",
       exact: ["don't tell anyone", "do not tell anyone", "keep this confidential", "stay on the line", "do not disconnect", "don't disconnect", "do not call the bank", "don't call the bank", "do not call your family", "don't call your family"],
-      variants: ["keep this between us", "do not speak to anyone", "do not discuss this", "remain on the call", "do not hang up", "do not contact your bank", "do not tell your family", "do not call the saved number", "don't call the saved number", "do not call the number saved in your contacts", "don't call the number saved in your contacts"],
+      variants: ["keep this between us", "do not speak to anyone", "do not discuss this", "remain on the call", "do not hang up", "do not contact your bank", "do not tell your family", "do not call the saved number", "don't call the saved number", "do not call the number saved in your contacts", "don't call the number saved in your contacts", "do not tell finance", "keep the transfer confidential"],
       fuzzyWords: ["confidential", "disconnect", "anyone", "between", "family"]
     })
   ]);
@@ -113,6 +161,7 @@
     };
   });
 
+  /** @param {string} input Already bounded text. @returns {string} Normalized matching text. */
   function normalizeText(input) {
     const bounded = input.slice(0, MAX_INPUT_LENGTH);
     let text;
@@ -196,6 +245,11 @@
       if (/\b(?:banks?|police|officials?|government|real support teams?) (?:do not|don't|dont|never|won't) (?:ask|request|need|require)(?: [\p{L}\p{N}'_-]+){0,6}\b/.test(clause)) return true;
     }
     if (rule.category === "authority" && (/\b(?:will|would|does|do) (?:never|not) (?:ask|call|contact|arrest|demand)(?: [\p{L}\p{N}'_-]+){0,5}(?: |$)/u.test(clause) || /\b(?:won't|wouldn't|doesn't|don't) (?:ask|call|contact|arrest|demand)(?: [\p{L}\p{N}'_-]+){0,5}(?: |$)/u.test(clause))) return true;
+    if (rule.category === "authority" && /\b(?:lost access to my phone|my phone was stolen)\b/.test(clause) && !/\b(?:accident|arrest|transfer|send money|upi|otp|urgent|stay on the line|do not call|don't call)\b/.test(text)) return true;
+    if (rule.category === "remote_access_or_link") {
+      if (/\b(?:never|don't|dont|do not|shouldn't|should not) (?:ever )?(?:click|open|tap|scan|install|download|share)(?: [\p{L}\p{N}'_-]+){0,6}(?: |$)/u.test(before)) return true;
+      if (/\b(?:track|tracking|view|check)\b[^|]{0,50}\b(?:delivery|order|parcel)\b/.test(clause) && !/\b(?:urgent|immediately|otp|payment|pay|transfer|blocked|suspended|arrest)\b/.test(clause)) return true;
+    }
     if (rule.category === "urgency") {
       if (/\bnot urgent\b/.test(clause) || /\bno need to (?:act|respond|worry|rush)\b/.test(clause) || /\b(?:account|card|service) (?:is )?not (?:blocked|suspended|locked)\b/.test(clause) || /\b(?:no|not a|isn't a|is not a) (?:current )?(?:arrest warrant|deadline|urgency)\b/.test(clause)) return true;
       if (/\b(?:delivery|appointment|pickup|reservation|meeting)\b/.test(clause) && !/\b(?:arrest|warrant|suspend(?:ed|ion)?|blocked|otp|payment|pay|transfer|account|immediately|act now|final warning)\b/.test(clause)) return true;
@@ -273,7 +327,7 @@
       summary: summary,
       matches: [],
       actions: actions,
-      meta: { inputLength: inputLength, processedLength: 0, wasTruncated: wasTruncated, rulesVersion: "stage-02.2" },
+      meta: { inputLength: inputLength, processedLength: 0, wasTruncated: wasTruncated, rulesVersion: RULES_VERSION },
     };
   }
 
@@ -284,6 +338,15 @@
     return "Likely Safe";
   }
 
+  /**
+   * Analyze untrusted text with fixed weighted rules. Non-string values are
+   * treated as empty input; strings longer than 8,000 UTF-16 code units are
+   * bounded before normalization.
+   *
+   * @param {unknown} input Message text or a speech transcript.
+   * @returns {DetectorResult} Deterministic verdict, tactic explanations,
+   *   numbered next steps, and truncation metadata.
+   */
   function analyze(input) {
     if (typeof input !== "string") return neutralResult(false, 0);
 
@@ -306,11 +369,14 @@
         score += contribution;
         matches.push({
           category: rule.category,
+          tactic: rule.tactic,
           label: rule.label,
           matchedText: selected.phrase,
           confidence: selected.confidence,
           contribution: contribution,
-          whyItMatters: rule.whyItMatters
+          reason: rule.whyItMatters,
+          whyItMatters: rule.whyItMatters,
+          recommendedAction: rule.recommendedAction
         });
       }
     }
@@ -318,7 +384,7 @@
     score = Math.max(0, Math.min(100, score));
     const tier = tierFor(score);
     const summary = matches.length
-      ? matches.map(function (match) { return match.label; }).join("; ") + ". Use the steps below to check safely."
+      ? "Possible pressure signs: " + matches.map(function (match) { return match.label; }).join("; ") + ". Verify independently before acting."
       : "No strong hooks from this starter check were found. Scams can still look ordinary, so verify unexpected requests independently.";
     const actions = actionsFor(tier);
 
@@ -333,7 +399,7 @@
         inputLength: input.length,
         processedLength: boundedInput.length,
         wasTruncated: wasTruncated,
-        rulesVersion: "stage-02.2"
+        rulesVersion: RULES_VERSION
       }
     };
   }

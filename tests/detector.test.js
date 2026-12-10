@@ -25,7 +25,7 @@ test("empty and non-string values return a neutral result", function () {
   }
 });
 
-test("all four exact hook categories produce a capped scam-likely result", function () {
+test("authority, urgency, payment, and secrecy hooks combine deterministically", function () {
   const result = detector.analyze("CBI says act now. Share your OTP; keep this confidential.");
   assert.equal(result.score, 100);
   assert.equal(result.tier, "Scam Likely");
@@ -38,12 +38,25 @@ test("core hook scenarios are categorized consistently", function () {
     ["A caller says they are from the cyber police.", "authority"],
     ["Act now; this offer expires today.", "urgency"],
     ["Share your OTP to verify the account.", "payment_or_access"],
+    ["Click this link to verify your bank account.", "remote_access_or_link"],
     ["Do not tell your family. Stay on the line.", "secrecy"]
   ];
   for (const item of cases) {
     const result = detector.analyze(item[0]);
     assert.ok(result.matches.some(function (match) { return match.category === item[1]; }), item[0]);
   }
+});
+
+test("structured matches explain each tactic and give a safer check", function () {
+  const result = detector.analyze("Click this link immediately to verify your bank account.");
+  assert.ok(result.matches.length > 0);
+  for (const match of result.matches) {
+    assert.equal(typeof match.tactic, "string");
+    assert.equal(typeof match.reason, "string");
+    assert.equal(typeof match.recommendedAction, "string");
+    assert.ok(match.recommendedAction.length > 10);
+  }
+  assert.match(result.summary, /Possible pressure signs/);
 });
 
 test("dotted, hyphenated, spaced, zero-width, Unicode, and leetspeak hooks normalize", function () {
