@@ -199,6 +199,9 @@ test("final speech appends once and changing presets stops listening", function 
   const first = { isFinal: true, 0: { transcript: "Please call" } };
   const second = { isFinal: true, 0: { transcript: "the bank" } };
   const recognition = page.recognitionInstances[0];
+  recognition.onresult({ resultIndex: 0, results: [{ isFinal: false, 0: { transcript: "Please call" } }] });
+  assert.equal(input.value, "");
+  recognition.onresult({ resultIndex: 0, results: [first] });
   recognition.onresult({ resultIndex: 0, results: [first] });
   recognition.onresult({ resultIndex: 1, results: [first, second] });
   assert.equal(input.value, "Please call the bank");
@@ -285,4 +288,25 @@ test("critical page assets have no third-party runtime or tracking calls", funct
   assert.doesNotMatch(detectorSource + scenariosSource, /fetch\(|XMLHttpRequest|sendBeacon\(/);
   assert.match(workerSource, /url\.origin !== self\.location\.origin/);
   assert.match(workerSource, /APP_PATHS\.has\(url\.pathname\)/);
+});
+
+test("page hierarchy, live feedback, focus styling, and Vercel security headers stay in place", function () {
+  const html = fs.readFileSync(require.resolve("../index.html"), "utf8");
+  const css = fs.readFileSync(require.resolve("../css/style.css"), "utf8");
+  const vercel = JSON.parse(fs.readFileSync(require.resolve("../vercel.json"), "utf8"));
+  const headerMap = Object.create(null);
+  for (const header of vercel.headers[0].headers) headerMap[header.key.toLowerCase()] = header.value;
+
+  assert.equal((html.match(/<h1\b/g) || []).length, 1);
+  assert.match(html, /id="verdict" aria-live="polite" aria-atomic="true"/);
+  assert.match(html, /id="status-announcer" role="status" aria-live="polite"/);
+  assert.match(html, /Ctrl<\/kbd>\/.*Enter<\/kbd> to analyze/);
+  assert.match(html, /Esc<\/kbd> to clear and stop speech/);
+  assert.match(css, /button:focus-visible, textarea:focus-visible, a:focus-visible/);
+  assert.match(css, /--focus: #a54400/);
+  assert.equal(headerMap["x-content-type-options"], "nosniff");
+  assert.equal(headerMap["x-frame-options"], "DENY");
+  assert.equal(headerMap["referrer-policy"], "strict-origin-when-cross-origin");
+  assert.match(headerMap["content-security-policy"], /default-src 'self'/);
+  assert.equal(headerMap["cache-control"], "public, max-age=0, must-revalidate");
 });

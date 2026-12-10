@@ -4,7 +4,7 @@
  */
 "use strict";
 
-const CACHE_NAME = "callguard-shell-v3";
+const CACHE_NAME = "callguard-shell-v4";
 const APP_FILES = [
   "/",
   "/index.html",
@@ -38,9 +38,9 @@ self.addEventListener("activate", function (event) {
 });
 
 /**
- * Serve only allowlisted, same-origin app files from cache first. A missing
- * document can fall back to cached HTML; a missing script or style gets a
- * plain 503 response instead of invalid HTML.
+ * Refresh allowlisted, same-origin app files from the network first. Cached
+ * copies serve as offline fallbacks; a missing script or style gets a plain
+ * 503 response instead of invalid HTML.
  */
 self.addEventListener("fetch", function (event) {
   const request = event.request;
@@ -48,22 +48,27 @@ self.addEventListener("fetch", function (event) {
   if (request.method !== "GET" || url.origin !== self.location.origin || !APP_PATHS.has(url.pathname)) return;
 
   event.respondWith(
-    caches.match(request).then(function (cached) {
-      if (cached) return cached;
+    caches.open(CACHE_NAME).catch(function () { return null; }).then(function (cache) {
       return fetch(request).then(function (response) {
         if (!response || !response.ok) return response;
+        if (!cache) return response;
         const copy = response.clone();
-        return caches.open(CACHE_NAME)
-          .then(function (cache) { return cache.put(request, copy); })
+        return cache.put(request, copy)
           .catch(function () { /* Return the network response even if storage is unavailable. */ })
           .then(function () { return response; });
       }).catch(function () {
-        const isDocument = url.pathname === "/" || url.pathname === "/index.html";
-        const fallback = isDocument ? caches.match("/index.html") : Promise.resolve(null);
-        return fallback.then(function (cachedDocument) {
-          return cachedDocument || new Response("This CallGuard file is not available offline. Reconnect and reload the app.", {
-            status: 503,
-            headers: { "Content-Type": "text/plain; charset=utf-8" }
+        const cachedRequest = cache ? cache.match(request).catch(function () { return null; }) : Promise.resolve(null);
+        return cachedRequest.then(function (cached) {
+          if (cached) return cached;
+          const isDocument = url.pathname === "/" || url.pathname === "/index.html";
+          const fallback = isDocument && cache
+            ? cache.match("/index.html").catch(function () { return null; })
+            : Promise.resolve(null);
+          return fallback.then(function (cachedDocument) {
+            return cachedDocument || new Response("This CallGuard file is not available offline. Reconnect and reload the app.", {
+              status: 503,
+              headers: { "Content-Type": "text/plain; charset=utf-8" }
+            });
           });
         });
       });

@@ -50,6 +50,7 @@
     let recognition = null;
     let recognitionState = "idle";
     let recognitionMessage = "";
+    let finalizedResultIndexes = new Set();
     let spokenGuidanceEnabled = false;
     let speechRequestId = 0;
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -142,11 +143,17 @@
           };
           recognition.onresult = function (event) {
             if (recognitionState !== "starting" && recognitionState !== "listening") return;
-            let finalizedText = "";
-            for (let index = event.resultIndex; index < event.results.length; index += 1) {
+            const finalizedSegments = [];
+            const firstChangedIndex = Number.isInteger(event.resultIndex) ? Math.max(0, event.resultIndex) : 0;
+            for (let index = firstChangedIndex; index < event.results.length; index += 1) {
               const result = event.results[index];
-              if (result.isFinal && result[0] && result[0].transcript) finalizedText += result[0].transcript;
+              if (!result || !result.isFinal || finalizedResultIndexes.has(index)) continue;
+              const transcript = result[0] && typeof result[0].transcript === "string" ? result[0].transcript.trim() : "";
+              if (!transcript) continue;
+              finalizedResultIndexes.add(index);
+              finalizedSegments.push(transcript);
             }
+            const finalizedText = finalizedSegments.join(" ");
             if (!finalizedText) return;
             const separator = input.value && !/\s$/.test(input.value) ? " " : "";
             input.value = (input.value + separator + finalizedText.trim()).slice(0, maxInputLength);
@@ -186,6 +193,7 @@
       }
       recognitionState = "starting";
       recognitionMessage = "";
+      finalizedResultIndexes = new Set();
       updateMicrophoneButton(true, false);
       announceVoice("Starting microphone transcription.");
       try {
@@ -242,7 +250,7 @@
         if (!match || typeof match !== "object") return;
         const card = document.createElement("article");
         card.className = "match-card";
-        const heading = document.createElement("h4");
+        const heading = document.createElement("h5");
         heading.textContent = safeText(match.label, "Warning sign");
         card.appendChild(heading);
         const detail = document.createElement("p");

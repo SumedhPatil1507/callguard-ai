@@ -52,7 +52,7 @@
           <button class="button button-primary" id="analyze-button" type="button">Analyze message</button>
           <button class="button button-secondary" id="clear-button" type="button">Clear</button>
         </div>
-        <p class="keyboard-hint"><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Enter</kbd> to analyze · <kbd>Esc</kbd> to clear</p>
+        <p class="keyboard-hint"><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Enter</kbd> to analyze · <kbd>Esc</kbd> to clear and stop speech</p>
 
         <section class="presets" aria-labelledby="presets-title">
           <div class="presets-heading">
@@ -66,7 +66,7 @@
             <span class="result-icon" id="result-icon" aria-hidden="true"></span>
             <span class="tier-badge" id="result-badge"></span>
           </div>
-          <h3 id="verdict"></h3>
+          <h3 id="verdict" aria-live="polite" aria-atomic="true"></h3>
 
           <section class="why-section" aria-labelledby="why-title">
             <h4 id="why-title">Why this was flagged</h4>

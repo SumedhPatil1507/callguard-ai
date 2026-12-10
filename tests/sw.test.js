@@ -1,0 +1,84 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+
+function createWorker(fetchImplementation, cacheUnavailable) {
+  const handlers = Object.create(null);
+  const stored = new Map();
+  let precachedFiles = [];
+  const cache = {
+    addAll: async function (files) { precachedFiles = files.slice(); },
+    match: async function (request) { return stored.get(typeof request === "string" ? request : request.url) || null; },
+    put: async function (request, response) { stored.set(typeof request === "string" ? request : request.url, response); }
+  };
+  const caches = {
+    open: async function () {
+      if (cacheUnavailable) throw new Error("cache unavailable");
+      return cache;
+    },
+    keys: async function () { return ["callguard-shell-v3", "unrelated-cache"]; },
+    delete: async function (name) { return name === "callguard-shell-v3"; }
+  };
+  const self = {
+    location: { origin: "https://callguard.test" },
+    clients: { claim: async function () {} },
+    skipWaiting: async function () {},
+    addEventListener: function (name, handler) { handlers[name] = handler; }
+  };
+  const source = fs.readFileSync(require.resolve("../sw.js"), "utf8");
+  vm.runInNewContext(source, { self: self, caches: caches, fetch: fetchImplementation, URL: URL, Response: Response, Promise: Promise, Set: Set });
+  return { handlers: handlers, stored: stored, get precachedFiles() { return precachedFiles; } };
+}
+
+test("service worker precaches only the local app shell and refreshes assets before cache fallback", async function () {
+  let online = true;
+  const worker = createWorker(async function () {
+    if (!online) throw new Error("offline");
+    return new Response("fresh HTML", { status: 200 });
+  });
+
+  let installPromise;
+  worker.handlers.install({ waitUntil: function (promise) { installPromise = promise; } });
+  await installPromise;
+  assert.equal(worker.precachedFiles.join(","), ["/", "/index.html", "/css/style.css", "/js/scenarios.js", "/js/detector.js", "/js/ui.js"].join(","));
+
+  let responsePromise;
+  worker.handlers.fetch({
+    request: { method: "GET", url: "https://callguard.test/index.html" },
+    respondWith: function (promise) { responsePromise = promise; }
+  });
+  assert.equal(await (await responsePromise).text(), "fresh HTML");
+
+  online = false;
+  worker.handlers.fetch({
+    request: { method: "GET", url: "https://callguard.test/index.html" },
+    respondWith: function (promise) { responsePromise = promise; }
+  });
+  assert.equal(await (await responsePromise).text(), "fresh HTML");
+});
+
+test("service worker ignores non-GET, other-origin, and non-allowlisted requests", function () {
+  const worker = createWorker(async function () { throw new Error("must not fetch"); });
+  for (const request of [
+    { method: "POST", url: "https://callguard.test/index.html" },
+    { method: "GET", url: "https://other.test/index.html" },
+    { method: "GET", url: "https://callguard.test/private.json" }
+  ]) {
+    let intercepted = false;
+    worker.handlers.fetch({ request: request, respondWith: function () { intercepted = true; } });
+    assert.equal(intercepted, false);
+  }
+});
+
+test("service worker keeps online assets available when CacheStorage fails", async function () {
+  const worker = createWorker(async function () { return new Response("network copy", { status: 200 }); }, true);
+  let responsePromise;
+  worker.handlers.fetch({
+    request: { method: "GET", url: "https://callguard.test/js/ui.js" },
+    respondWith: function (promise) { responsePromise = promise; }
+  });
+  assert.equal(await (await responsePromise).text(), "network copy");
+});

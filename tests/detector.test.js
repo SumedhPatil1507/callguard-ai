@@ -33,6 +33,13 @@ test("authority, urgency, payment, and secrecy hooks combine deterministically",
   assert.equal(result.matches.reduce(function (sum, match) { return sum + match.contribution; }, 0), 100);
 });
 
+test("an isolated pressure cue produces a measured caution result", function () {
+  const result = detector.analyze("Act now.");
+  assert.equal(result.tier, "Caution");
+  assert.ok(result.score >= 21 && result.score <= 35);
+  assert.equal(result.matches.length, 1);
+});
+
 test("core hook scenarios are categorized consistently", function () {
   const cases = [
     ["A caller says they are from the cyber police.", "authority"],
@@ -115,6 +122,29 @@ test("voice-style scam transcripts score hooks while routine call transcripts st
 
   const ordinaryCall = "Doctor's office calling with an appointment reminder. Your appointment is in two hours. Call back when you have a moment.";
   assert.equal(detector.analyze(ordinaryCall).tier, "Likely Safe");
+
+  const transcriptWithTypos = "Caller: cyber polise from your bank. Your account is urgnt. Read your one time code and install Team Viewer.";
+  const typoTranscriptResult = detector.analyze(transcriptWithTypos);
+  assert.equal(typoTranscriptResult.tier, "Scam Likely");
+  assert.ok(typoTranscriptResult.matches.some(function (match) { return match.category === "authority"; }));
+  assert.ok(typoTranscriptResult.matches.some(function (match) { return match.category === "remote_access_or_link"; }));
+});
+
+test("input boundaries around 8,000 characters are bounded and reported accurately", function () {
+  const belowLimit = "urgent " + "x".repeat(7992);
+  const atLimit = "urgent " + "x".repeat(7993);
+  const aboveLimit = "urgent " + "x".repeat(7994);
+
+  assert.equal(belowLimit.length, 7999);
+  assert.equal(atLimit.length, 8000);
+  assert.equal(aboveLimit.length, 8001);
+  assert.equal(detector.analyze(belowLimit).meta.wasTruncated, false);
+  assert.equal(detector.analyze(atLimit).meta.wasTruncated, false);
+  const bounded = detector.analyze(aboveLimit);
+  assert.equal(bounded.meta.wasTruncated, true);
+  assert.equal(bounded.meta.inputLength, 8001);
+  assert.equal(bounded.meta.processedLength, 8000);
+  assert.equal(bounded.tier, "Caution");
 });
 
 test("structured output and bounded long-input processing are stable", function () {

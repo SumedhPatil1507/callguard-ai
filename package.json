@@ -1,0 +1,11 @@
+{
+  "name": "callguard-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-first scam-awareness checker",
+  "scripts": {
+    "check": "node --check js/detector.js && node --check js/scenarios.js && node --check js/ui.js && node --check sw.js && node --check tests/detector.test.js && node --check tests/scenarios.test.js && node --check tests/ui.test.js && node --check tests/sw.test.js && node --check tests/run-tests.js",
+    "test": "node --test",
+    "verify": "npm run check && npm test"
+  }
+}
