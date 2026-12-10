@@ -49,6 +49,8 @@ Or run both in sequence:
 npm run verify
 ```
 
+In Windows PowerShell, if script execution policy blocks `npm.ps1`, use the command shim instead: `npm.cmd run check`, `npm.cmd test`, or `npm.cmd run verify`.
+
 The tests use Node's built-in `node:test`, `assert`, `vm`, and `perf_hooks` modules. They cover high-risk and caution cases, benign urgency, obfuscation and typos, transcript phrasing, input boundaries, UI voice lifecycle behavior, and analysis throughput. Browser microphone permission prompts and actual speech output still need manual checks in a supported HTTPS browser.
 
 ## Live project
