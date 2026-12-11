@@ -301,7 +301,9 @@ test("page hierarchy, live feedback, focus styling, and Vercel security headers 
   assert.match(html, /id="verdict" aria-live="polite" aria-atomic="true"/);
   assert.match(html, /id="status-announcer" role="status" aria-live="polite"/);
   assert.match(html, /Ctrl<\/kbd>\/.*Enter<\/kbd> to analyze/);
-  assert.match(html, /Esc<\/kbd> to clear and stop speech/);
+  assert.match(html, /Esc<\/kbd> to clear/);
+  assert.match(html, /Pause\. Check\. Decide\./);
+  assert.doesNotMatch(html, /What counts|Who you're building for|Build in English|hackathon/i);
   assert.match(css, /button:focus-visible, textarea:focus-visible, a:focus-visible/);
   assert.match(css, /--focus: #a54400/);
   assert.equal(headerMap["x-content-type-options"], "nosniff");

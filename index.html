@@ -23,20 +23,17 @@
 
     <main class="page-shell">
       <section class="intro" aria-labelledby="page-title">
-        <p class="eyebrow">Pause. Check. Decide.</p>
-        <h1 id="page-title">Does this message feel right?</h1>
+        <h1 id="page-title">Pause. Check. Decide.</h1>
         <p class="intro-copy">Paste a message or call transcript, or use the microphone.</p>
       </section>
 
       <section class="checker-card" aria-labelledby="checker-title">
-        <div class="section-heading">
-          <h2 id="checker-title">Check a message or transcript</h2>
-        </div>
+        <h2 class="section-title" id="checker-title">Check a message</h2>
 
-        <label for="message-input">Message to check</label>
+        <label for="message-input">Message or call transcript</label>
         <textarea id="message-input" name="message" rows="8" maxlength="8000" aria-describedby="input-help character-count voice-help" placeholder="Type or paste the message here."></textarea>
         <div class="input-meta">
-          <p class="field-note" id="input-help">Checked in this browser. Remove personal details first.</p>
+          <p class="field-note" id="input-help">Avoid passwords, codes, or payment details.</p>
           <p class="character-count" id="character-count" aria-live="off">0 / 8000</p>
         </div>
 
@@ -52,7 +49,7 @@
           <button class="button button-primary" id="analyze-button" type="button">Analyze message</button>
           <button class="button button-secondary" id="clear-button" type="button">Clear</button>
         </div>
-        <p class="keyboard-hint"><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Enter</kbd> to analyze · <kbd>Esc</kbd> to clear and stop speech</p>
+        <p class="keyboard-hint"><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Enter</kbd> to analyze <span aria-hidden="true">|</span> <kbd>Esc</kbd> to clear</p>
 
         <section class="presets" aria-labelledby="presets-title">
           <div class="presets-heading">
@@ -82,7 +79,7 @@
       </section>
 
       <aside class="safety-note" aria-label="Safety reminder">
-        <p>Text checks run locally in this browser. Never share passwords, codes, or payment details; verify requests using a number you find independently.</p>
+        <p>Text checks run locally. Never share passwords, codes, or payment details; verify requests independently.</p>
       </aside>
     </main>
 
