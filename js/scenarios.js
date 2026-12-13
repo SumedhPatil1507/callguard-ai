@@ -65,6 +65,46 @@
       message: "Caller: I am with cyber polise from your bank KYC team. Your account is urgnt. Read out your one time code and install Team Viewer. Don't tell your family."
     }),
     Object.freeze({
+      id: "sms-short-link-hinglish",
+      channel: "sms",
+      label: "SMS account link",
+      description: "Hinglish account warning with a shortened SMS link",
+      expectedTier: "High Risk",
+      message: "SMS: Your account band ho jayega today. Complete kyc update now at https://bit.ly/cgverify"
+    }),
+    Object.freeze({
+      id: "whatsapp-upi-apk-trap",
+      channel: "whatsapp",
+      label: "WhatsApp UPI and APK trap",
+      description: "Forwarded unknown-sender message asking for a UPI PIN and APK install",
+      expectedTier: "Scam Likely",
+      message: "Forwarded from unknown number: accept this UPI collect request to receive money. UPI PIN batao and install update.apk to avoid account band."
+    }),
+    Object.freeze({
+      id: "email-invoice-domain-spoof",
+      channel: "email",
+      label: "Spoofed invoice email",
+      description: "Urgent invoice with a lookalike sender domain and changed bank details",
+      expectedTier: "High Risk",
+      message: "Urgent invoice overdue: the sender uses a lookalike domain. Pay now using the updated bank details."
+    }),
+    Object.freeze({
+      id: "call-sextortion-threat",
+      channel: "call",
+      label: "Call blackmail threat",
+      description: "Caller pressures someone to stay on video and pay to prevent image sharing",
+      expectedTier: "Scam Likely",
+      message: "Caller: Stay on video call. Pay now or I will leak your private photos unless you send money."
+    }),
+    Object.freeze({
+      id: "hinglish-cbi-otp-pressure",
+      channel: "whatsapp",
+      label: "Hinglish CBI and OTP pressure",
+      description: "Romanized Hindi authority, account, OTP, and secrecy pressure",
+      expectedTier: "Scam Likely",
+      message: "Thana se bol raha hoon, CBI notice hai. Tumhara account band ho jayega. OTP batao aur kyc update ke liye link kholo. Ghar walon ko mat batana."
+    }),
+    Object.freeze({
       id: "benign-delivery",
       label: "Courier update",
       description: "Routine delivery window with no payment request",

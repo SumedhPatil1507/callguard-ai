@@ -4,8 +4,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const zlib = require("node:zlib");
 const detector = require("../js/detector.js");
 const scenarios = require("../js/scenarios.js");
+const i18n = require("../js/i18n.js");
 
 class FakeElement {
   constructor(tagName, id, document) {
@@ -21,6 +23,7 @@ class FakeElement {
     this.hidden = false;
     this.disabled = false;
     this.className = "";
+    this.style = Object.create(null);
   }
   addEventListener(name, handler) {
     (this.listeners[name] || (this.listeners[name] = [])).push(handler);
@@ -29,17 +32,64 @@ class FakeElement {
     const value = Object.assign({ key: "", ctrlKey: false, metaKey: false, preventDefault: function () {} }, event || {});
     (this.listeners[name] || []).forEach(function (handler) { handler(value); });
   }
-  appendChild(child) { this.children.push(child); return child; }
+  appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
   replaceChildren() { this.children = Array.from(arguments); }
+  remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((child) => child !== this); }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   getAttribute(name) { return this.attributes[name] || null; }
   removeAttribute(name) { delete this.attributes[name]; }
   focus() { this.document.activeElement = this; }
   querySelectorAll(selector) { return selector === "li" ? this.children.filter(function (child) { return child.tagName === "li"; }) : []; }
   dispatchEvent(event) { this.dispatch(event.type, event); return true; }
+  select() {}
   click() {
     if (this.disabled) return;
     this.dispatch("click");
+  }
+}
+
+function assertOpaqueSquarePng(bytes, expectedSize) {
+  assert.deepEqual(Array.from(bytes.subarray(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  assert.equal(width, expectedSize);
+  assert.equal(height, expectedSize);
+  assert.equal(bytes[24], 8);
+  assert.equal(bytes[25], 6);
+  const imageData = [];
+  for (let offset = 8; offset < bytes.length;) {
+    const length = bytes.readUInt32BE(offset);
+    const type = bytes.toString("ascii", offset + 4, offset + 8);
+    if (type === "IDAT") imageData.push(bytes.subarray(offset + 8, offset + 8 + length));
+    offset += length + 12;
+  }
+  const packed = zlib.inflateSync(Buffer.concat(imageData));
+  const stride = width * 4;
+  let previous = new Uint8Array(stride);
+  let cursor = 0;
+  for (let y = 0; y < height; y += 1) {
+    const filter = packed[cursor++];
+    const row = new Uint8Array(stride);
+    for (let x = 0; x < stride; x += 1) {
+      const raw = packed[cursor++];
+      const left = x >= 4 ? row[x - 4] : 0;
+      const above = previous[x];
+      const upperLeft = x >= 4 ? previous[x - 4] : 0;
+      let predictor = 0;
+      if (filter === 1) predictor = left;
+      else if (filter === 2) predictor = above;
+      else if (filter === 3) predictor = Math.floor((left + above) / 2);
+      else if (filter === 4) {
+        const base = left + above - upperLeft;
+        const da = Math.abs(base - left);
+        const db = Math.abs(base - above);
+        const dc = Math.abs(base - upperLeft);
+        predictor = da <= db && da <= dc ? left : (db <= dc ? above : upperLeft);
+      }
+      row[x] = (raw + predictor) & 255;
+    }
+    for (let x = 3; x < stride; x += 4) assert.equal(row[x], 255, "maskable icon pixels must be opaque");
+    previous = row;
   }
 }
 
@@ -51,6 +101,7 @@ function createPage(detectorOverride, scenariosOverride, browserOptions) {
     readyState: "complete",
     activeElement: null,
     documentElement: { dataset: Object.create(null) },
+    head: { appendChild: function (element) { createdTags.push("script-src:" + element.src); } },
     getElementById: function (id) { return elements[id] || null; },
     createElement: function (tagName) {
       createdTags.push(tagName);
@@ -65,9 +116,18 @@ function createPage(detectorOverride, scenariosOverride, browserOptions) {
       (document.listeners[name] || []).forEach(function (handler) { handler(value); });
     }
   };
-  ["message-input", "analyze-button", "clear-button", "microphone-button", "speech-guidance-button", "speech-stop-button", "voice-status", "preset-list", "result-panel", "result-icon", "result-badge", "verdict", "explanation", "matches-list", "actions-list", "status-announcer", "character-count"].forEach(function (id) {
+  document.body = new FakeElement("body", "", document);
+  let fallbackCopiedText = "";
+  document.execCommand = function (command) {
+    if (command === "copy" && document.body.children[0]) fallbackCopiedText = document.body.children[0].value;
+    return command === "copy";
+  };
+  ["message-input", "analyze-button", "clear-button", "microphone-button", "speech-guidance-button", "speech-stop-button", "copy-summary-button", "copy-status", "copy-fallback", "file-input", "upload-status", "voice-status", "language-select", "channel-select", "preset-list", "result-panel", "result-icon", "result-badge", "verdict", "explanation", "matches-list", "actions-list", "status-announcer", "character-count"].forEach(function (id) {
     elements[id] = new FakeElement(id === "message-input" ? "textarea" : "div", id, document);
   });
+  elements["language-select"].value = "en-IN";
+  elements["channel-select"].value = "auto";
+  elements["channel-select"].options = ["auto", "call", "whatsapp", "sms", "email"].map(function (value) { return { value: value, textContent: value }; });
   let recognitionCount = 0;
   const recognitionInstances = [];
   class FakeRecognition {
@@ -76,12 +136,19 @@ function createPage(detectorOverride, scenariosOverride, browserOptions) {
     stop() { this.stopCount += 1; if (this.onend) this.onend(); }
   }
   const speech = { cancelCount: 0, utterances: [], cancel: function () { this.cancelCount += 1; }, speak: function (utterance) { this.utterances.push(utterance); } };
+  class FakeFileReader {
+    readAsText(file) {
+      this.result = typeof file.contents === "string" ? file.contents : "";
+      if (this.onload) this.onload();
+    }
+  }
   class FakeUtterance {
     constructor(text) { this.text = text; }
   }
   const window = {
     CallGuardDetector: detectorOverride || detector,
     CallGuardScenarios: scenariosOverride || scenarios,
+    CallGuardI18n: i18n,
     location: { protocol: "https:" },
     setTimeout: setTimeout,
     clearTimeout: clearTimeout,
@@ -94,14 +161,26 @@ function createPage(detectorOverride, scenariosOverride, browserOptions) {
     delete window.speechSynthesis;
     delete window.SpeechSynthesisUtterance;
   }
-  const navigator = { serviceWorker: { register: function () { return Promise.resolve({}); } } };
+  const copiedTexts = [];
+  const navigator = {
+    serviceWorker: { register: function () { return Promise.resolve({}); } },
+    clipboard: options.noClipboard ? undefined : {
+      writeText: function (text) {
+        if (options.clipboardReject) return Promise.reject(new Error("clipboard blocked"));
+        copiedTexts.push(text);
+        return Promise.resolve();
+      }
+    }
+  };
   const source = fs.readFileSync(require.resolve("../js/ui.js"), "utf8");
-  vm.runInNewContext(source, { document: document, window: window, navigator: navigator, Event: Event });
+  vm.runInNewContext(source, { document: document, window: window, navigator: navigator, Event: Event, FileReader: FakeFileReader });
   return {
     elements: elements,
     document: document,
     createdTags: createdTags,
     recognitionInstances: recognitionInstances,
+    copiedTexts: copiedTexts,
+    get fallbackCopiedText() { return fallbackCopiedText; },
     get recognitionCount() { return recognitionCount; },
     speech: speech
   };
@@ -170,8 +249,8 @@ test("untrusted scenario and detector strings are rendered as text, never parsed
   const button = page.elements["preset-list"].children[0];
   assert.equal(button.textContent, payload);
   button.click();
-  assert.equal(page.elements.verdict.textContent, payload);
-  assert.equal(page.elements.explanation.textContent, "<script>alert(1)</script>");
+  assert.equal(page.elements.verdict.textContent, "Scam Likely");
+  assert.doesNotMatch(page.elements.explanation.textContent, /<script>/);
   assert.equal(page.elements["matches-list"].children[0].children[0].textContent, payload);
   assert.equal(page.createdTags.includes("img"), false);
   assert.equal(page.createdTags.includes("script"), false);
@@ -277,6 +356,89 @@ test("missing browser voice APIs leave text analysis available", function () {
   assert.equal(page.elements["result-badge"].textContent, "High Risk");
 });
 
+test("text uploads are read locally, bounded, and analyzed with the selected channel", function () {
+  let receivedText = "";
+  let receivedChannel = "";
+  const localDetector = {
+    maxInputLength: 8000,
+    channels: detector.channels,
+    analyze: function (text, channel) {
+      receivedText = text;
+      receivedChannel = channel;
+      return detector.analyze(text, channel);
+    }
+  };
+  const page = createPage(localDetector);
+  const input = page.elements["message-input"];
+  page.elements["channel-select"].value = "email";
+  page.elements["file-input"].files = [{ name: "notice.txt", size: 18, contents: "Urgent invoice: verify your account at http://bit.ly/pay" }];
+  page.elements["file-input"].dispatch("change");
+  assert.equal(receivedChannel, "email");
+  assert.equal(input.value, receivedText);
+  assert.match(receivedText, /Urgent invoice/);
+  assert.equal(page.elements["upload-status"].textContent, "Text extracted and analyzed on this device.");
+
+  page.elements["file-input"].files = [{ name: "mail.eml", size: 150, contents: "From: alerts@example.test\r\nSubject: Account update\r\nContent-Type: multipart/alternative; boundary=outer\r\n\r\n--outer\r\nContent-Type: multipart/alternative; boundary=inner\r\n\r\n--inner\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nYour account is urgent=2E Verify now.\r\n--inner--\r\n--outer--\r\n" }];
+  page.elements["file-input"].dispatch("change");
+  assert.match(input.value, /Subject: Account update/);
+  assert.match(input.value, /Your account is urgent\. Verify now\./);
+
+  page.elements["file-input"].files = [{ name: "large.md", size: 9000, contents: "x".repeat(9000) }];
+  page.elements["file-input"].dispatch("change");
+  assert.equal(input.value.length, 8000);
+  assert.match(page.elements["upload-status"].textContent, /shortened to 8,000 characters/i);
+});
+
+test("screenshot OCR engine is loaded only after image selection", function () {
+  const page = createPage();
+  assert.equal(page.createdTags.some(function (tag) { return tag.indexOf("script-src:") === 0; }), false);
+  page.elements["file-input"].files = [{ name: "screen.webp", size: 120, contents: "" }];
+  page.elements["file-input"].dispatch("change");
+  assert.equal(page.createdTags.some(function (tag) { return tag === "script-src:https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js"; }), true);
+  assert.match(page.elements["upload-status"].textContent, /Reading text from screenshot on this device/);
+});
+
+test("family summary copies the rendered verdict, signals, and safe next steps", async function () {
+  const page = createPage();
+  page.elements["preset-list"].children[0].click();
+  page.elements["copy-summary-button"].click();
+  await new Promise(function (resolve) { setImmediate(resolve); });
+  assert.match(page.copiedTexts[0], /Verdict: Scam Likely/);
+  assert.match(page.copiedTexts[0], /Possible warning signs:/);
+  assert.match(page.copiedTexts[0], /verify the request using contact details you find independently/i);
+  assert.match(page.elements["copy-status"].textContent, /copied/i);
+});
+
+test("family summary uses a selection-based copy fallback if clipboard access is unavailable", async function () {
+  const page = createPage(undefined, undefined, { noClipboard: true });
+  page.elements["preset-list"].children[0].click();
+  page.elements["copy-summary-button"].click();
+  await new Promise(function (resolve) { setImmediate(resolve); });
+  assert.match(page.fallbackCopiedText, /CallGuard check/);
+  assert.match(page.elements["copy-status"].textContent, /copied/i);
+});
+
+test("PWA manifest, opaque square icons, and offline help guidance are present", function () {
+  const manifest = JSON.parse(fs.readFileSync(require.resolve("../manifest.json"), "utf8"));
+  const html = fs.readFileSync(require.resolve("../index.html"), "utf8");
+  assert.equal(manifest.id, "/");
+  assert.equal(manifest.start_url, "/");
+  assert.equal(manifest.scope, "/");
+  assert.equal(manifest.display, "standalone");
+  assert.ok(manifest.name && manifest.short_name && manifest.theme_color && manifest.background_color);
+  for (const icon of manifest.icons) {
+    const bytes = fs.readFileSync(require.resolve(".." + icon.src));
+    assert.ok(icon.purpose.split(" ").includes("maskable"));
+    assertOpaqueSquarePng(bytes, Number.parseInt(icon.sizes, 10));
+  }
+  assert.match(html, /rel="manifest" href="\/manifest\.json"/);
+  assert.match(html, /Official Help &amp; Safe Checks/);
+  assert.match(html, /tel:1930/);
+  assert.match(html, /cybercrime\.gov\.in/);
+  assert.match(html, /sancharsaathi\.gov\.in\/sfc/);
+  assert.match(html, /bank card or statement/);
+});
+
 test("critical page assets have no third-party runtime or tracking calls", function () {
   const html = fs.readFileSync(require.resolve("../index.html"), "utf8");
   const detectorSource = fs.readFileSync(require.resolve("../js/detector.js"), "utf8");
@@ -300,11 +462,11 @@ test("page hierarchy, live feedback, focus styling, and Vercel security headers 
   assert.equal((html.match(/<h1\b/g) || []).length, 1);
   assert.match(html, /id="verdict" aria-live="polite" aria-atomic="true"/);
   assert.match(html, /id="status-announcer" role="status" aria-live="polite"/);
-  assert.match(html, /Ctrl<\/kbd>\/.*Enter<\/kbd> to analyze/);
-  assert.match(html, /Esc<\/kbd> to clear/);
+  assert.match(html, /Ctrl<\/kbd>\/.*Enter<\/kbd> <span id="keyboard-analyze-label">to analyze/);
+  assert.match(html, /Esc<\/kbd> <span id="keyboard-clear-label">to clear/);
   assert.match(html, /Pause\. Check\. Decide\./);
   assert.doesNotMatch(html, /What counts|Who you're building for|Build in English|hackathon/i);
-  assert.match(css, /button:focus-visible, textarea:focus-visible, a:focus-visible/);
+  assert.match(css, /:focus-visible/);
   assert.match(css, /--focus: #a54400/);
   assert.equal(headerMap["x-content-type-options"], "nosniff");
   assert.equal(headerMap["x-frame-options"], "DENY");

@@ -8,6 +8,7 @@ const vm = require("node:vm");
 function createWorker(fetchImplementation, cacheUnavailable) {
   const handlers = Object.create(null);
   const stored = new Map();
+  const deletedCaches = [];
   let precachedFiles = [];
   const cache = {
     addAll: async function (files) { precachedFiles = files.slice(); },
@@ -19,8 +20,8 @@ function createWorker(fetchImplementation, cacheUnavailable) {
       if (cacheUnavailable) throw new Error("cache unavailable");
       return cache;
     },
-    keys: async function () { return ["callguard-shell-v3", "unrelated-cache"]; },
-    delete: async function (name) { return name === "callguard-shell-v3"; }
+    keys: async function () { return ["callguard-shell-v3", "callguard-shell-v6", "unrelated-cache"]; },
+    delete: async function (name) { deletedCaches.push(name); return name.indexOf("callguard-shell-") === 0; }
   };
   const self = {
     location: { origin: "https://callguard.test" },
@@ -30,7 +31,7 @@ function createWorker(fetchImplementation, cacheUnavailable) {
   };
   const source = fs.readFileSync(require.resolve("../sw.js"), "utf8");
   vm.runInNewContext(source, { self: self, caches: caches, fetch: fetchImplementation, URL: URL, Response: Response, Promise: Promise, Set: Set });
-  return { handlers: handlers, stored: stored, get precachedFiles() { return precachedFiles; } };
+  return { handlers: handlers, stored: stored, deletedCaches: deletedCaches, get precachedFiles() { return precachedFiles; } };
 }
 
 test("service worker precaches only the local app shell and refreshes assets before cache fallback", async function () {
@@ -43,7 +44,12 @@ test("service worker precaches only the local app shell and refreshes assets bef
   let installPromise;
   worker.handlers.install({ waitUntil: function (promise) { installPromise = promise; } });
   await installPromise;
-  assert.equal(worker.precachedFiles.join(","), ["/", "/index.html", "/css/style.css", "/js/scenarios.js", "/js/detector.js", "/js/ui.js"].join(","));
+  assert.equal(worker.precachedFiles.join(","), ["/", "/index.html", "/manifest.json", "/css/style.css", "/icons/callguard-192.png", "/icons/callguard-512.png", "/js/scenarios.js", "/js/detector.js", "/js/i18n.js", "/js/ui.js"].join(","));
+
+  let activationPromise;
+  worker.handlers.activate({ waitUntil: function (promise) { activationPromise = promise; } });
+  await activationPromise;
+  assert.deepEqual(worker.deletedCaches, ["callguard-shell-v3", "callguard-shell-v6"]);
 
   let responsePromise;
   worker.handlers.fetch({
@@ -65,6 +71,8 @@ test("service worker ignores non-GET, other-origin, and non-allowlisted requests
   for (const request of [
     { method: "POST", url: "https://callguard.test/index.html" },
     { method: "GET", url: "https://other.test/index.html" },
+    { method: "GET", url: "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js" },
+    { method: "GET", url: "https://tessdata.projectnaptha.com/4.0.0/eng.traineddata.gz" },
     { method: "GET", url: "https://callguard.test/private.json" }
   ]) {
     let intercepted = false;

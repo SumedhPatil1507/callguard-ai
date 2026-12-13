@@ -1,59 +1,84 @@
 # CallGuard AI
 
-CallGuard is a local-first checker for high-pressure social engineering in messages and call transcripts. It looks for hooks such as false authority, manufactured urgency, secrecy, requests for money or verification codes, and pressure to open links or install remote-access apps. It gives a calm verdict, explains the signals it found, and suggests safer next steps.
+CallGuard is a local-first scam-awareness checker for pressured messages and call transcripts. It looks for explainable signals such as impersonated authority, manufactured urgency, secrecy, requests for codes or payments, suspicious links, remote-access instructions, and channel-specific lures. Results include a calm verdict, the signals found, and practical verification steps.
 
-This is an awareness aid, not a guarantee: a heuristic can miss a scam or flag legitimate language. Verify unexpected requests independently.
+CallGuard is an awareness aid, not proof that a message is safe. Its deterministic heuristics can miss scams or flag legitimate wording; verify unexpected requests independently.
 
-## Engineering case study
+## Architecture
 
-The core problem is helping someone pause when a caller or message is pushing them to act quickly, keep a secret, share a code, or move money. The checker must remain useful during a network outage and must not send message contents to a CallGuard service.
+| File or area | Responsibility |
+| --- | --- |
+| `index.html`, `css/style.css` | Accessible, responsive checker and PWA entry page |
+| `js/detector.js` | Pure, deterministic, bounded rule engine; channel-aware results and explanations |
+| `js/scenarios.js` | Reusable example messages and transcripts |
+| `js/i18n.js` | UI labels, verdict/action text, and browser speech locales |
+| `js/ui.js` | Text/file input, microphone and spoken guidance lifecycle, local OCR/QR handoff, results, and PWA registration |
+| `manifest.json`, `icons/`, `sw.js` | Install metadata, opaque maskable icons, and allowlisted offline app-shell caching |
+| `extension/` | Manifest V3 Chrome/Edge side panel; detector and examples are generated from the canonical root modules |
+| `tests/` | Built-in Node checks for detection, UI behavior, scenarios, and service-worker caching |
 
-The app uses plain HTML, CSS, and browser JavaScript with no runtime packages or remote assets. `js/detector.js` is a deterministic rule engine with bounded input, weighted signals, protective-context suppression, and human-readable explanations. `js/scenarios.js` provides immutable examples. `js/ui.js` handles safe text rendering, keyboard controls, and optional browser speech APIs. `sw.js` keeps an allowlisted same-origin app shell available offline.
+The core checker has no runtime package dependencies or server-side analysis. Weighted rules favor explainability and predictable offline behavior over the broader context understanding of a large machine-learning model. This makes the project easy to audit and extend, but rule coverage is not exhaustive.
 
-| Choice | Benefit | Trade-off |
-| --- | --- | --- |
-| Explainable weighted rules | Fast, deterministic, testable, and easy to review | Heuristics cannot understand every context and need careful tuning to avoid false positives |
-| No model or service dependency | Message analysis works locally and offline | Less semantic coverage than a large language model |
-| Native browser speech APIs | Voice input and spoken results without app-side audio services | Speech recognition support, language quality, network use, and permissions vary by browser and device |
-| Same-origin static assets | Small deployment surface and simple offline caching | Deployments must update the service-worker cache version when the shell changes |
+For technical reviewers, the project demonstrates a pure detector shared by separate web and extension interfaces, bounded inputs, accessible UI state, offline caching, and deterministic regression tests. For freelance clients, the same approach fits privacy-sensitive checkers and guided workflows that benefit from low hosting cost and offline-capable core features. It is not a certified fraud-detection service or a replacement for a client's security review.
 
-## Privacy boundary
+## Privacy and browser boundaries
 
-Typed or pasted text is analyzed in this browser. The detector and scenario modules make no network requests and use no analytics, trackers, storage, or credentials. The service worker requests only the app's allowlisted same-origin files when refreshing its cache. Do not enter passwords, one-time codes, payment details, or other secrets.
+- Typed, pasted, selected, and text-file content is analyzed locally in the browser. The detector and scenarios make no network requests; the app has no analytics or trackers and requires no API key.
+- `.txt`, `.eml`, and `.md` files are read in-page and capped at 8,000 characters. Screenshot text is processed on-device with Tesseract.js v7, loaded only after an image is selected. The image is not uploaded by CallGuard. On first OCR use, the browser may download the OCR engine, worker, and language data from their configured hosts; OCR may therefore need a connection even though core text analysis works offline.
+- QR extraction uses the browser's `BarcodeDetector` when available. QR payloads are appended to the local analysis text.
+- Microphone transcription relies on browser `SpeechRecognition` / `webkitSpeechRecognition`. Browser support varies, microphone permission is required, and the browser's speech provider may process audio outside the device. Spoken guidance uses the native `speechSynthesis` API. Both features are optional.
+- The extension passes selected text through `chrome.storage.session` for the side-panel handoff, then removes the consumed value. It requests no host permissions and sends no selected text to a CallGuard server.
 
-Microphone transcription is performed by the browser's `SpeechRecognition` or `webkitSpeechRecognition` implementation. A browser may send audio to its own speech provider; CallGuard cannot guarantee that microphone audio stays on the device. Spoken guidance uses the device's `speechSynthesis` API. Both features are optional and can be unavailable.
+## Run the web app locally
 
-## Run locally
-
-Requirements: Node.js 18 or newer for the built-in test runner, and Python 3 if using the HTTP server command below. There are no npm dependencies to install.
+Requirements: Node.js 18 or newer for the test commands, and Python 3 for the sample static server. No `npm install` is required.
 
 From the repository root:
 
 ```sh
-node --version
 python -m http.server 8000
 ```
 
-Open <http://localhost:8000>. Stop the server with `Ctrl+C`. `localhost` is a secure context for browser microphone permissions; remote deployments need HTTPS.
+Open <http://localhost:8000>. Stop the server with `Ctrl+C`. `localhost` is treated as a secure context by browsers for speech and PWA features. A deployed site must use HTTPS for microphone access and install prompts. Speech API availability and speech-service privacy vary by browser, operating system, and language.
 
-Run syntax checks and tests:
+## Install the PWA
+
+Serve the site over HTTPS (or localhost) in a supported browser, then use that browser's **Install app** or **Add to Home Screen** command. The manifest and square maskable icons are included in the service-worker app shell. Core analysis and the cached help guidance remain available offline; external reporting portals and first-use OCR downloads need a connection.
+
+## Load the Chrome/Edge extension
+
+Prepare the package from the repository root:
+
+```sh
+node extension/prepare.js
+```
+
+In Chrome, open `chrome://extensions`; in Edge, open `edge://extensions`. Enable **Developer mode**, choose **Load unpacked**, and select the `extension/` folder. Select text on a page and choose **Check with CallGuard AI**, or click the toolbar button to open the side panel. The generated `extension/js/` files are package copies of the canonical root modules; edit `js/detector.js` and `js/scenarios.js`, then rerun the preparation command instead of editing generated copies.
+
+## Syntax checks and tests
+
+The detector test uses only Node's built-in `assert` and `perf_hooks` modules plus the local detector module. Run the requested detector suite:
+
+```sh
+node tests/detector.test.js
+```
+
+Check syntax for all web, test, service-worker, and extension JavaScript:
 
 ```sh
 npm run check
-npm test
 ```
 
-Or run both in sequence:
+Run the full built-in test suite or both checks together:
 
 ```sh
+npm test
 npm run verify
 ```
 
-In Windows PowerShell, if script execution policy blocks `npm.ps1`, use the command shim instead: `npm.cmd run check`, `npm.cmd test`, or `npm.cmd run verify`.
+On Windows PowerShell, if `npm.ps1` is blocked by execution policy, use `npm.cmd run check`, `npm.cmd test`, or `npm.cmd run verify`.
 
-The tests use Node's built-in `node:test`, `assert`, `vm`, and `perf_hooks` modules. They cover high-risk and caution cases, benign urgency, obfuscation and typos, transcript phrasing, input boundaries, UI voice lifecycle behavior, and analysis throughput. Browser microphone permission prompts and actual speech output still need manual checks in a supported HTTPS browser.
+## Project links
 
-## Live project
-
-- Demo: <https://callguard-roan.vercel.app/>
-- Source: <https://github.com/SumedhPatil1507/callguard-ai>
+- Live demo: <https://callguard-roan.vercel.app/>
+- Source repository: <https://github.com/SumedhPatil1507/callguard-ai>

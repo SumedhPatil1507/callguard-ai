@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "CallGuard - Pause. Check. Decide.",
+  "short_name": "CallGuard",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#f4f7f8",
+  "background_color": "#f3f6f5",
+  "icons": [
+    {
+      "src": "/icons/callguard-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/callguard-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

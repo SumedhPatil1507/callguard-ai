@@ -35,7 +35,8 @@
    */
 
   const MAX_INPUT_LENGTH = 8000;
-  const RULES_VERSION = "stage-03.0";
+  const RULES_VERSION = "stage-04.1";
+  const CHANNELS = Object.freeze(["auto", "call", "whatsapp", "sms", "email"]);
   const TIERS = Object.freeze([
     { min: 71, name: "Scam Likely" },
     { min: 41, name: "High Risk" },
@@ -54,8 +55,8 @@
       tactic: "Authority or familiar-person impersonation",
       whyItMatters: "Scammers may borrow the names of officials or financial institutions to make demands feel compulsory.",
       recommendedAction: "End the conversation and contact the named organization or person using a trusted number you find independently.",
-      exact: ["digital arrest", "bank manager", "kyc department", "cyber cell", "cyber police", "central bureau of investigation", "customs", "magistrate", "police", "cbi", "rbi", "your son was arrested", "your daughter was arrested", "your grandson was arrested", "your son is in an accident", "your daughter is in an accident", "ceo needs the transfer now"],
-      variants: ["cyber crime unit", "cybercrime unit", "reserve bank of india", "bank kyc team", "kyc verification team", "officer from the police", "calling from the bank", "pol ice", "team claiming to be from the bank", "delivery agent asks for payment", "courier company requests a fee", "package held by customs", "parcel held at customs", "parcel is held by customs", "package is held by customs", "i am your son", "this is your daughter", "lost access to my phone", "my phone was stolen", "ceo requests a confidential transfer", "ceo needs a confidential transfer", "chief executive requests urgent payment", "executive office wire request"],
+      exact: ["digital arrest", "डिजिटल अरेस्ट", "bank manager", "kyc department", "cyber cell", "cyber police", "central bureau of investigation", "customs", "magistrate", "police", "cbi", "rbi", "cbi notice", "सीबीआई नोटिस", "police notice", "पुलिस नोटिस", "थाना", "your son was arrested", "your daughter was arrested", "your grandson was arrested", "your son is in an accident", "your daughter is in an accident", "ceo needs the transfer now"],
+      variants: ["cyber crime unit", "cybercrime unit", "reserve bank of india", "bank kyc team", "kyc verification team", "officer from the police", "calling from the bank", "pol ice", "team claiming to be from the bank", "delivery agent asks for payment", "courier company requests a fee", "package held by customs", "parcel held at customs", "parcel is held by customs", "package is held by customs", "thana se bol raha hoon", "thana se bol raha hu", "parcel ruka hai", "kyc update", "i am your son", "this is your daughter", "lost access to my phone", "my phone was stolen", "ceo requests a confidential transfer", "ceo needs a confidential transfer", "chief executive requests urgent payment", "executive office wire request"],
       fuzzyWords: ["digital", "arrest", "manager", "magistrate", "investigation", "cybercrime", "cybercell", "police", "executive", "customs", "courier"]
     }),
     Object.freeze({
@@ -66,8 +67,8 @@
       tactic: "Coercive urgency or threat",
       whyItMatters: "Artificial deadlines and threats are used to stop people from checking a request calmly.",
       recommendedAction: "Pause and verify the deadline through a contact method you find independently.",
-      exact: ["immediately", "urgent", "within 2 hours", "within 10 minutes", "within 24 hours", "last chance", "act now", "account blocked", "account suspended", "arrest warrant", "final warning", "urgent action required", "pay now"],
-      variants: ["right away", "without delay", "within the next hour", "within a few hours", "within two hours", "within twenty four hours", "within 2 hrs", "within 24 hrs", "expires today", "limited time", "you will be arrested", "account will be blocked", "account will be suspended", "before the police arrive", "the account will be closed today", "transfer the funds now", "needs the transfer now"],
+      exact: ["immediately", "urgent", "within 2 hours", "within 10 minutes", "within 24 hours", "last chance", "act now", "account blocked", "account suspended", "account band", "account band ho jayega", "खाता बंद", "arrest warrant", "final warning", "urgent action required", "pay now", "turant", "तुरंत", "अभी करो"],
+      variants: ["right away", "without delay", "within the next hour", "within a few hours", "within two hours", "within twenty four hours", "within 2 hrs", "within 24 hrs", "expires today", "limited time", "you will be arrested", "account will be blocked", "account will be suspended", "before the police arrive", "the account will be closed today", "transfer the funds now", "needs the transfer now", "abhi karo", "aaj hi payment karo", "police ghar aa jayegi"],
       fuzzyWords: ["immediately", "urgent", "suspended", "blocked", "warrant", "chance", "warning", "expires", "deadline"]
     }),
     Object.freeze({
@@ -79,7 +80,7 @@
       whyItMatters: "A request to reveal a code, move money, or give device access can enable theft or account takeover.",
       recommendedAction: "Do not share codes or payment details. Verify any payment request with your bank using its official app or a saved number.",
       exact: ["one time password", "one time code", "otp", "cvv", "upi", "gift card", "transfer money", "send money", "bank transfer", "wire transfer", "verification fee", "security deposit", "release fee", "pin", "password"],
-      variants: ["share your code", "tell me the code", "read out the code", "enter your card details", "move funds to a safe account", "make a test payment", "pay a release fee", "send the verification fee"],
+      variants: ["share your code", "tell me the code", "read out the code", "otp batao", "otp share karo", "ओटीपी बताओ", "यूपीआई पिन बताओ", "upi pin batao", "paise bhejo", "पैसे भेजो", "paisa bhejo", "request approve karo", "upi request accept karo", "receive karne ke liye pin dalo", "enter your card details", "move funds to a safe account", "make a test payment", "pay a release fee", "send the verification fee"],
       fuzzyWords: ["password", "transfer", "payment", "giftcard"]
     }),
     Object.freeze({
@@ -91,7 +92,7 @@
       whyItMatters: "Unexpected links and remote-control apps can expose accounts, passwords, and device contents.",
       recommendedAction: "Do not open the link or install the app. Go to the organization’s official app or website yourself.",
       exact: ["anydesk", "teamviewer", "quicksupport", "remote access", "screen share", "share your screen", "click this link", "tap this link", "open this link", "verify through this link", "scan this qr code", "install this app", "download this app", "shortened link"],
-      variants: ["install a remote support app", "share your screen", "click the link to verify", "open the secure link", "install any desk", "install team viewer", "use this link to verify your account"],
+      variants: ["install a remote support app", "share your screen", "screen share karo", "स्क्रीन शेयर करो", "screen share karna", "apk install karo", "एपीके इंस्टॉल करो", "install the apk", "link kholo", "लिंक खोलो", "click the link to verify", "open the secure link", "install any desk", "install team viewer", "use this link to verify your account"],
       fuzzyWords: ["anydesk", "teamviewer", "quicksupport", "remote"]
     }),
     Object.freeze({
@@ -103,8 +104,198 @@
       whyItMatters: "Scammers often isolate people from trusted family, bank staff, or other sources of advice.",
       recommendedAction: "End the call if you can, then speak with someone you trust before acting.",
       exact: ["don't tell anyone", "do not tell anyone", "keep this confidential", "stay on the line", "do not disconnect", "don't disconnect", "do not call the bank", "don't call the bank", "do not call your family", "don't call your family"],
-      variants: ["keep this between us", "do not speak to anyone", "do not discuss this", "remain on the call", "do not hang up", "do not contact your bank", "do not tell your family", "do not call the saved number", "don't call the saved number", "do not call the number saved in your contacts", "don't call the number saved in your contacts", "do not tell finance", "keep the transfer confidential"],
+      variants: ["keep this between us", "do not speak to anyone", "do not discuss this", "remain on the call", "stay on video call", "stay on the video call", "don't hang up", "do not hang up", "do not contact your bank", "do not tell your family", "don't tell family", "ghar walon ko mat batana", "घरवालों को मत बताना", "family ko mat batao", "call mat kaatna", "कॉल मत काटना", "video call par raho", "वीडियो कॉल पर रहो", "kisi ko mat batana", "do not call the saved number", "don't call the saved number", "do not call the number saved in your contacts", "don't call the number saved in your contacts", "do not tell finance", "keep the transfer confidential"],
       fuzzyWords: ["confidential", "disconnect", "anyone", "between", "family"]
+    })
+  ]);
+
+  const HINDI_RULES = Object.freeze([
+    Object.freeze({
+      id: "hindi-authority",
+      category: "authority",
+      weight: 30,
+      label: "Authority or institution impersonation",
+      tactic: "Authority or familiar-person impersonation",
+      whyItMatters: "Scammers may borrow the names of officials or financial institutions to make demands feel compulsory.",
+      recommendedAction: "End the conversation and contact the named organization or person using a trusted number you find independently.",
+      exact: ["सीबीआई नोटिस", "पुलिस नोटिस", "थाना", "डिजिटल अरेस्ट"],
+      variants: [],
+      fuzzyWords: []
+    }),
+    Object.freeze({
+      id: "hindi-urgency",
+      category: "urgency",
+      weight: 25,
+      label: "Urgency or deadline pressure",
+      tactic: "Coercive urgency or threat",
+      whyItMatters: "Artificial deadlines and threats are used to stop people from checking a request calmly.",
+      recommendedAction: "Pause and verify the deadline through a contact method you find independently.",
+      exact: ["खाता बंद", "खाता बंद हो जाएगा", "तुरंत", "अभी करो"],
+      variants: [],
+      fuzzyWords: []
+    }),
+    Object.freeze({
+      id: "hindi-payment-credential",
+      category: "payment_or_access",
+      weight: 25,
+      label: "Payment or verification-code pressure",
+      tactic: "Credential or payment request",
+      whyItMatters: "A request to reveal a code, move money, or give device access can enable theft or account takeover.",
+      recommendedAction: "Do not share codes or payment details. Verify any payment request with your bank using its official app or a saved number.",
+      exact: [],
+      variants: ["ओटीपी बताओ", "ओटीपी साझा करो", "यूपीआई पिन बताओ", "पैसे भेजो"],
+      fuzzyWords: []
+    })
+  ]);
+  const RULE_SET = Object.freeze(RULES.concat(HINDI_RULES));
+
+  const CHANNEL_RULES = Object.freeze([
+    Object.freeze({
+      id: "qr-payment-or-web-link",
+      channels: ["call", "whatsapp", "sms", "email"],
+      category: "qr_link",
+      weight: 24,
+      label: "Payment or web link in a QR code",
+      tactic: "QR link verification",
+      reason: "A QR code contains a payment address or web link that should be checked before opening or approving anything.",
+      recommendedAction: "Do not approve a payment or enter information from the QR result. Verify the destination independently first.",
+      detect: function (raw) {
+        const payload = /QR code payload:\s*([^\r\n]+)/i.exec(raw);
+        if (!payload) return "";
+        const value = payload[1].trim();
+        return /(?:upi:\/\/pay\b|https?:\/\/|www\.)/i.test(value) ? value.slice(0, 160) : "";
+      }
+    }),
+    Object.freeze({
+      id: "call-forwarding-code",
+      channels: ["call"],
+      category: "call_forwarding",
+      weight: 32,
+      label: "Call-forwarding code request",
+      tactic: "Call forwarding or account takeover",
+      reason: "A code such as *401# can redirect calls and expose account recovery or verification calls.",
+      recommendedAction: "Do not dial the code. Contact your mobile operator through its official app or support number.",
+      detect: function (raw, normalized) {
+        if (/(?:never|don't|do not|avoid) (?:dial|type|enter|use)\b/.test(normalized)) return "";
+        const code = /\*\s*401(?:\s*\*\s*\d+)?\s*#/i.exec(raw);
+        if (code) return code[0].replace(/\s+/g, "");
+        return /\b(?:dial|type|enter) (?:star )?401 (?:hash|number sign)\b/.test(normalized) ? "star 401 hash" : "";
+      }
+    }),
+    Object.freeze({
+      id: "sms-shortened-link",
+      channels: ["sms"],
+      category: "sms_short_link",
+      weight: 23,
+      label: "Shortened link with account pressure",
+      tactic: "SMS link pressure",
+      reason: "Short links hide their destination and can imitate bank, parcel, or account-verification pages.",
+      recommendedAction: "Do not open the link. Visit the official app or type the known website address yourself.",
+      detect: function (raw, normalized) {
+        const link = /https?:\/\/(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|cutt\.ly|is\.gd|rb\.gy|ow\.ly)\/[a-z0-9_-]+/i.exec(raw);
+        if (!link || !/(?:verify|account|kyc|otp|pay|payment|suspend|blocked|click|tap|open)/i.test(normalized)) return "";
+        return link[0];
+      }
+    }),
+    Object.freeze({
+      id: "whatsapp-sender-lure",
+      channels: ["whatsapp"],
+      category: "unknown_sender_lure",
+      weight: 22,
+      label: "Unknown-sender or forwarded-message lure",
+      tactic: "Unknown sender or forwarded lure",
+      reason: "Fraud messages often use an unfamiliar number or forwarded alert to create false trust and urgency.",
+      recommendedAction: "Confirm who sent it through a saved contact before replying, paying, or opening anything.",
+      detect: function (_raw, normalized) {
+        const senderLure = /\b(?:unknown number|unknown sender|unsaved number|new number|forwarded many times|forwarded as received|forwarded message)\b/.test(normalized);
+        const riskyRequest = /\b(?:upi|otp|code|pin|kyc|pay|payment|transfer|paise bhejo|paisa bhejo|urgent|immediately|link|apk|account band)\b/.test(normalized);
+        return senderLure && riskyRequest ? "unknown or forwarded sender" : "";
+      }
+    }),
+    Object.freeze({
+      id: "whatsapp-upi-collect-trap",
+      channels: ["whatsapp"],
+      category: "upi_collect_trap",
+      weight: 29,
+      label: "UPI collect or PIN trap",
+      tactic: "Payment-request or UPI PIN trap",
+      reason: "Approving a collect request or entering a UPI PIN authorizes money to leave your account; it is not needed to receive money.",
+      recommendedAction: "Decline unexpected collect requests. Never enter or tell anyone your UPI PIN to receive money.",
+      detect: function (_raw, normalized) {
+        const mentionsUpi = /\bupi\b|यूपीआई/.test(normalized);
+        const collectTrap = /\b(?:collect request|upi collect|payment request|request accept karo|request approve karo)\b/.test(normalized)
+          && /\b(?:accept|approve|pay|enter|pin|batao|karo|dalo|daalo|receive|get money|paise bhejo)\b/.test(normalized);
+        const pinTrap = /\b(?:pin|upi pin)\b.{0,40}\b(?:receive|get money|batao|share|tell|enter|dalo|daalo)\b/.test(normalized)
+          || /\b(?:receive|get money)\b.{0,40}\b(?:upi pin|pin)\b/.test(normalized);
+        return mentionsUpi && (collectTrap || pinTrap) ? "UPI collect request or PIN instruction" : "";
+      }
+    }),
+    Object.freeze({
+      id: "whatsapp-apk-request",
+      channels: ["whatsapp"],
+      category: "unsafe_app_install",
+      weight: 27,
+      label: "Unexpected APK or screen-sharing request",
+      tactic: "Unsafe app installation or screen sharing",
+      reason: "An unexpected APK or screen-sharing request can expose messages, credentials, and control of the device.",
+      recommendedAction: "Do not install the APK or share your screen. Use only apps from your device's official app store.",
+      detect: function (raw, normalized) {
+        const apk = /\.apk(?:\b|$)/i.exec(raw);
+        const install = /\b(?:install|open|download|tap|click|send|forward|खोलो|इंस्टॉल)\b/.test(normalized);
+        const screenShare = /\b(?:screen share|share your screen|screen share karo|screen share karna)\b/.test(normalized);
+        if (apk && install) return apk[0];
+        return screenShare && /\b(?:verify|kyc|account|bank|support|batao|karo)\b/.test(normalized) ? "screen sharing request" : "";
+      }
+    }),
+    Object.freeze({
+      id: "email-invoice-spoof",
+      channels: ["email"],
+      category: "invoice_domain_spoof",
+      weight: 30,
+      label: "Invoice or sender-domain pressure",
+      tactic: "Spoofed invoice or sender-domain pressure",
+      reason: "A lookalike sender domain or changed payment instructions paired with invoice urgency can divert a legitimate payment.",
+      recommendedAction: "Do not reply or use bank details in the email. Confirm the invoice with a known contact using a separate channel.",
+      detect: function (_raw, normalized) {
+        const invoice = /\b(?:invoice|bill|purchase order)\b/.test(normalized);
+        const domainOrPaymentChange = /\b(?:lookalike domain|look alike domain|misspelled domain|different sender domain|reply to domain|reply-to domain|domain mismatch|bank details changed|updated bank details|payment details changed|new bank account|updated wire instructions)\b/.test(normalized);
+        const pressure = /\b(?:urgent|immediately|pay now|overdue|due today|within \d+ hours|account suspended|aaj hi|abhi)\b/.test(normalized);
+        return invoice && domainOrPaymentChange && pressure
+          ? "urgent invoice with changed or suspicious sender/payment details"
+          : "";
+      }
+    }),
+    Object.freeze({
+      id: "call-video-control",
+      channels: ["call"],
+      category: "call_control",
+      weight: 22,
+      label: "Pressure to stay on a call or video",
+      tactic: "Call isolation or control",
+      reason: "Pressure to stay on a call or video can prevent you from checking the story with someone you trust.",
+      recommendedAction: "End the call and contact a trusted person or organization using a number you find independently.",
+      detect: function (_raw, normalized) {
+        return /\b(?:stay on (?:the )?video call|keep (?:the )?video call (?:open|on)|don't hang up|do not hang up|don't end the call|do not end the call|video call par raho|call mat kaatna)\b/.test(normalized)
+          ? "stay on video call or do not hang up" : "";
+      }
+    }),
+    Object.freeze({
+      id: "sextortion-threat",
+      channels: ["call", "whatsapp"],
+      category: "sexual_coercion",
+      weight: 35,
+      label: "Threat to expose private images or video",
+      tactic: "Blackmail or sextortion threat",
+      reason: "Threats to publish private images or video to demand money or more images are coercive blackmail.",
+      recommendedAction: "Do not pay or send more images. Save the messages if safe, block/report the sender, and seek help from someone you trust.",
+      detect: function (_raw, normalized) {
+        const media = /\b(?:photos?|pictures?|images?|video|recording)\b/.test(normalized);
+        const exposure = /\b(?:leak|publish|post|share|send|show|expose|viral)\b/.test(normalized);
+        const demand = /\b(?:pay|payment|money|crypto|bitcoin|upi|send more|more photos|more pictures|otherwise|or i will|or else|unless)\b/.test(normalized);
+        const explicitBlackmail = /\b(?:blackmail|sextortion)\b/.test(normalized) && (media || demand);
+        const threat = media && exposure && demand;
+        return explicitBlackmail || threat ? "threat to expose private images or video for a demand" : "";
+      }
     })
   ]);
 
@@ -120,13 +311,14 @@
   const LETTERS = "abcdefghijklmnopqrstuvwxyz";
 
   function compilePhrasePattern(phrases) {
+    if (!phrases.length) return new RegExp("(?!)", "gu");
     const alternatives = phrases.slice().sort(function (left, right) { return right.length - left.length; }).map(function (phrase) {
       return phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     });
-    return new RegExp("(^|[^\\p{L}\\p{N}_])(" + alternatives.join("|") + ")(?=$|[^\\p{L}\\p{N}_])", "gu");
+    return new RegExp("(^|[^\\p{L}\\p{M}\\p{N}_])(" + alternatives.join("|") + ")(?=$|[^\\p{L}\\p{M}\\p{N}_])", "gu");
   }
 
-  RULES.forEach(function (rule) {
+  RULE_SET.forEach(function (rule) {
     const variants = Object.create(null);
     rule.exact.concat(rule.variants).forEach(function (phrase) {
       const compact = phrase.replace(/[^a-z0-9]/g, "");
@@ -167,8 +359,6 @@
     let text;
     if (/[^\x00-\x7F]/.test(bounded)) {
       text = bounded
-        .normalize("NFKD")
-        .replace(/\p{M}/gu, "")
         .normalize("NFKC")
         .toLowerCase()
         .replace(/[\u2018\u2019\u02BC]/g, "'")
@@ -198,7 +388,7 @@
     return text
       .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
       .replace(/[.!?;:\n\r]+/g, " | ")
-      .replace(/[^\p{L}\p{N}'_|]+/gu, " ")
+      .replace(/[^\p{L}\p{M}\p{N}'_|]+/gu, " ")
       .replace(/\s+/g, " ")
       .trim()
       .replace(/\b[a-z](?:\s+[a-z]){2,}\b/g, function (letters) {
@@ -284,6 +474,20 @@
     return null;
   }
 
+  function normalizeChannel(channel) {
+    return typeof channel === "string" && CHANNELS.indexOf(channel.toLowerCase()) !== -1
+      ? channel.toLowerCase()
+      : "auto";
+  }
+
+  function findChannelMatch(rule, rawText, normalized, channel) {
+    if (channel !== "auto" && rule.channels.indexOf(channel) === -1) return null;
+    if (/^(?:scam warning|fraud alert|never|don't|dont|do not|avoid|beware)\b/.test(normalized)) return null;
+    const phrase = rule.detect(rawText, normalized);
+    if (!phrase) return null;
+    return { phrase: phrase, confidence: 1 };
+  }
+
   function actionsFor(tier) {
     if (tier === "Scam Likely") {
       return [
@@ -314,7 +518,7 @@
     ];
   }
 
-  function neutralResult(wasTruncated, inputLength) {
+  function neutralResult(wasTruncated, inputLength, channel) {
     const summary = "Paste a message to check for common scam warning signs. Leave out passwords, payment details, and other private information.";
     const actions = [
       "1. Paste the message here, leaving out personal details.",
@@ -327,7 +531,7 @@
       summary: summary,
       matches: [],
       actions: actions,
-      meta: { inputLength: inputLength, processedLength: 0, wasTruncated: wasTruncated, rulesVersion: RULES_VERSION },
+      meta: { inputLength: inputLength, processedLength: 0, wasTruncated: wasTruncated, rulesVersion: RULES_VERSION, channel: channel },
     };
   }
 
@@ -344,22 +548,24 @@
    * bounded before normalization.
    *
    * @param {unknown} input Message text or a speech transcript.
+   * @param {string} [channel="auto"] One of auto, call, whatsapp, sms, or email.
    * @returns {DetectorResult} Deterministic verdict, tactic explanations,
    *   numbered next steps, and truncation metadata.
    */
-  function analyze(input) {
-    if (typeof input !== "string") return neutralResult(false, 0);
+  function analyze(input, requestedChannel) {
+    const channel = normalizeChannel(requestedChannel);
+    if (typeof input !== "string") return neutralResult(false, 0, channel);
 
     const wasTruncated = input.length > MAX_INPUT_LENGTH;
     const boundedInput = input.slice(0, MAX_INPUT_LENGTH);
-    if (!boundedInput.trim()) return neutralResult(wasTruncated, input.length);
+    if (!boundedInput.trim()) return neutralResult(wasTruncated, input.length, channel);
 
     const normalized = normalizeText(boundedInput);
     const matches = [];
     let score = 0;
 
-    for (let ruleIndex = 0; ruleIndex < RULES.length; ruleIndex += 1) {
-      const rule = RULES[ruleIndex];
+    for (let ruleIndex = 0; ruleIndex < RULE_SET.length; ruleIndex += 1) {
+      const rule = RULE_SET[ruleIndex];
       let selected = findPhraseMatch(normalized, PHRASE_PATTERNS[rule.id].exact, 1.0, rule);
       if (!selected) selected = findPhraseMatch(normalized, PHRASE_PATTERNS[rule.id].variants, 0.6, rule);
       if (!selected) selected = findFuzzyMatch(normalized, rule);
@@ -381,6 +587,25 @@
       }
     }
 
+    for (let ruleIndex = 0; ruleIndex < CHANNEL_RULES.length; ruleIndex += 1) {
+      const rule = CHANNEL_RULES[ruleIndex];
+      const selected = findChannelMatch(rule, boundedInput, normalized, channel);
+      if (!selected) continue;
+      const contribution = rule.weight;
+      score += contribution;
+      matches.push({
+        category: rule.category,
+        tactic: rule.tactic,
+        label: rule.label,
+        matchedText: selected.phrase,
+        confidence: selected.confidence,
+        contribution: contribution,
+        reason: rule.reason,
+        whyItMatters: rule.reason,
+        recommendedAction: rule.recommendedAction
+      });
+    }
+
     score = Math.max(0, Math.min(100, score));
     const tier = tierFor(score);
     const summary = matches.length
@@ -399,7 +624,8 @@
         inputLength: input.length,
         processedLength: boundedInput.length,
         wasTruncated: wasTruncated,
-        rulesVersion: RULES_VERSION
+        rulesVersion: RULES_VERSION,
+        channel: channel
       }
     };
   }
@@ -408,5 +634,5 @@
   // message avoids a cold-start latency spike on slower mobile devices.
   analyze("Routine message received. No action is needed at this time.");
 
-  return Object.freeze({ analyze: analyze, maxInputLength: MAX_INPUT_LENGTH });
+  return Object.freeze({ analyze: analyze, maxInputLength: MAX_INPUT_LENGTH, channels: CHANNELS });
 });

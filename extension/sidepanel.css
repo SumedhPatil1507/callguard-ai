@@ -1,0 +1,25 @@
+body { min-width: 0; }
+.sidepanel-shell { width: min(100% - 1rem, 32rem); margin: 0 auto; padding: 1rem 0 1.25rem; }
+.sidepanel-header h1 { margin-bottom: .25rem; font-size: 1.55rem; }
+.sidepanel-header p { margin-bottom: 1rem; color: var(--muted); font-size: .9rem; }
+.sidepanel-checker { padding: .85rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--surface); }
+.sidepanel-checker textarea { min-height: 9rem; }
+.sidepanel-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sidepanel-controls .button { flex: 1 1 auto; min-width: 6rem; padding-inline: .65rem; }
+.sidepanel-status { min-height: 1.5rem; margin: .45rem 0 0; color: var(--muted); font-size: .84rem; }
+.sidepanel-examples { margin-top: .9rem; }
+.sidepanel-examples h2 { margin-bottom: .45rem; font-size: .95rem; }
+.sidepanel-example-list { display: grid; gap: .4rem; }
+.sidepanel-example-list .preset-button { min-height: 2.5rem; font-size: .84rem; }
+.sidepanel-result { padding: .85rem; }
+.sidepanel-result h2 { margin: 0 0 .5rem; font-size: 1.1rem; }
+.sidepanel-result h3 { margin: .75rem 0 .3rem; font-size: .9rem; }
+.sidepanel-result > p { margin-bottom: .55rem; color: #30474c; font-size: .88rem; }
+.sidepanel-result .actions-section { padding: .7rem; }
+.sidepanel-safety { margin: .75rem .15rem 0; color: var(--muted); font-size: .78rem; }
+button:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+@media (max-width: 360px) {
+  .sidepanel-shell { width: min(100% - .75rem, 32rem); }
+  .sidepanel-controls .button { flex-basis: 100%; }
+}

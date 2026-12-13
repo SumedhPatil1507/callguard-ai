@@ -7,10 +7,13 @@
     <meta name="description" content="Check a suspicious message for common fraud warning signs with CallGuard.">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>CallGuard - Fraud Shield</title>
-    <link rel="icon" href="data:,">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/callguard-192.png">
+    <link rel="apple-touch-icon" href="/icons/callguard-192.png">
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/scenarios.js" defer></script>
     <script src="/js/detector.js" defer></script>
+    <script src="/js/i18n.js" defer></script>
     <script src="/js/ui.js" defer></script>
   </head>
   <body>
@@ -24,18 +27,48 @@
     <main class="page-shell">
       <section class="intro" aria-labelledby="page-title">
         <h1 id="page-title">Pause. Check. Decide.</h1>
-        <p class="intro-copy">Paste a message or call transcript, or use the microphone.</p>
+        <p class="intro-copy" id="intro-subtitle">Paste a message or call transcript, or use the microphone.</p>
       </section>
 
       <section class="checker-card" aria-labelledby="checker-title">
         <h2 class="section-title" id="checker-title">Check a message</h2>
 
-        <label for="message-input">Message or call transcript</label>
+        <div class="selectors-row">
+          <div class="selector-field">
+            <label id="language-label" for="language-select">Language</label>
+            <select id="language-select" aria-labelledby="language-label">
+              <option value="en-IN" selected>English (India)</option>
+              <option value="hi-IN">हिन्दी</option>
+              <option value="kn-IN">ಕನ್ನಡ</option>
+              <option value="ta-IN">தமிழ்</option>
+              <option value="mr-IN">मराठी</option>
+            </select>
+          </div>
+          <div class="selector-field">
+            <label id="channel-label" for="channel-select">Channel</label>
+            <select id="channel-select" aria-labelledby="channel-label">
+              <option value="auto" selected>Auto detect</option>
+              <option value="call">Call</option>
+              <option value="whatsapp">WhatsApp</option>
+              <option value="sms">SMS</option>
+              <option value="email">Email</option>
+            </select>
+          </div>
+        </div>
+
+        <label id="input-label" for="message-input">Message or call transcript</label>
         <textarea id="message-input" name="message" rows="8" maxlength="8000" aria-describedby="input-help character-count voice-help" placeholder="Type or paste the message here."></textarea>
         <div class="input-meta">
           <p class="field-note" id="input-help">Avoid passwords, codes, or payment details.</p>
           <p class="character-count" id="character-count" aria-live="off">0 / 8000</p>
         </div>
+
+        <div class="upload-row">
+          <label class="button button-secondary upload-button" for="file-input">Upload message or screenshot</label>
+          <input id="file-input" class="file-input" type="file" accept=".txt,.eml,.md,.png,.jpg,.jpeg,.webp,text/plain,message/rfc822,text/markdown,image/png,image/jpeg,image/webp" aria-describedby="upload-help upload-status">
+          <p class="field-note" id="upload-help">Text files are read here. Screenshot text is recognized on this device; the image is not uploaded.</p>
+        </div>
+        <p class="voice-status upload-status" id="upload-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 
         <div class="voice-controls" aria-label="Voice controls">
           <button class="button button-secondary" id="microphone-button" type="button" aria-pressed="false" aria-label="Start microphone transcription">Start microphone</button>
@@ -49,7 +82,7 @@
           <button class="button button-primary" id="analyze-button" type="button">Analyze message</button>
           <button class="button button-secondary" id="clear-button" type="button">Clear</button>
         </div>
-        <p class="keyboard-hint"><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Enter</kbd> to analyze <span aria-hidden="true">|</span> <kbd>Esc</kbd> to clear</p>
+        <p class="keyboard-hint"><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Enter</kbd> <span id="keyboard-analyze-label">to analyze</span> <span aria-hidden="true">|</span> <kbd>Esc</kbd> <span id="keyboard-clear-label">to clear</span></p>
 
         <section class="presets" aria-labelledby="presets-title">
           <div class="presets-heading">
@@ -75,11 +108,24 @@
             <h4 id="actions-title">What to do right now</h4>
             <ol class="actions-list" id="actions-list"></ol>
           </section>
+          <button class="button button-secondary copy-summary-button" id="copy-summary-button" type="button">Copy safe summary for family</button>
+          <p class="copy-status" id="copy-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+          <textarea class="copy-fallback" id="copy-fallback" rows="4" readonly aria-label="Safe summary to copy manually" aria-describedby="copy-status" hidden></textarea>
         </section>
       </section>
 
+      <section class="official-help" aria-labelledby="official-help-title">
+        <h2 id="official-help-title">Official Help &amp; Safe Checks</h2>
+        <ul>
+          <li><strong>Lost money or shared financial access?</strong> Call <a href="tel:1930">1930</a> promptly and report at <a href="https://www.cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">cybercrime.gov.in</a>.</li>
+          <li><strong>Suspected fraud call, SMS, or WhatsApp?</strong> Report it through <a href="https://sancharsaathi.gov.in/sfc/" target="_blank" rel="noopener noreferrer">Chakshu on Sanchar Saathi</a>. If money has already been lost, use 1930 and the cybercrime portal.</li>
+          <li><strong>Need to contact your bank?</strong> Use the number printed on your bank card or statement, or find it in the official app or website. Do not use contact details in a suspicious message.</li>
+        </ul>
+        <p class="help-offline-note">This guidance is available offline. Official reporting portals need an internet connection.</p>
+      </section>
+
       <aside class="safety-note" aria-label="Safety reminder">
-        <p>Text checks run locally. Never share passwords, codes, or payment details; verify requests independently.</p>
+        <p id="safety-copy">Text checks run locally. Never share passwords, codes, or payment details; verify requests independently.</p>
       </aside>
     </main>
 

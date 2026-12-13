@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "CallGuard AI - Message Check",
+  "version": "1.0.0",
+  "description": "Check selected text locally for common scam warning signs.",
+  "minimum_chrome_version": "114",
+  "permissions": ["sidePanel", "contextMenus", "storage"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open CallGuard AI"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}

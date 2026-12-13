@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f7f8">
+    <title>CallGuard AI - Check text</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="sidepanel.css">
+    <script src="js/scenarios.js" defer></script>
+    <script src="js/detector.js" defer></script>
+    <script src="sidepanel.js" defer></script>
+  </head>
+  <body>
+    <main class="sidepanel-shell">
+      <header class="sidepanel-header">
+        <h1>Pause. Check. Decide.</h1>
+        <p>Check selected text, a pasted message, or a call transcript.</p>
+      </header>
+
+      <section class="sidepanel-checker" aria-labelledby="message-label">
+        <label id="message-label" for="message-input">Message or transcript</label>
+        <textarea id="message-input" maxlength="8000" rows="8" aria-describedby="character-count input-help" placeholder="Select text on a page, or paste a message here."></textarea>
+        <div class="input-meta">
+          <p class="field-note" id="input-help">Text stays in this browser session and is checked locally.</p>
+          <p class="character-count" id="character-count" aria-live="off">0 / 8000</p>
+        </div>
+
+        <div class="sidepanel-controls">
+          <button class="button button-primary" id="analyze-button" type="button">Analyze</button>
+          <button class="button button-secondary" id="clear-button" type="button">Clear</button>
+          <button class="button button-secondary" id="microphone-button" type="button" aria-pressed="false">Speak transcript</button>
+        </div>
+        <p id="status-text" class="sidepanel-status" role="status" aria-live="polite" aria-atomic="true"></p>
+
+        <section class="sidepanel-examples" aria-labelledby="examples-title">
+          <h2 id="examples-title">Examples</h2>
+          <div id="example-list" class="sidepanel-example-list"></div>
+        </section>
+
+        <section id="result-panel" class="result-panel sidepanel-result" aria-labelledby="verdict" hidden>
+          <h2 id="verdict" aria-live="polite" aria-atomic="true"></h2>
+          <p id="summary"></p>
+          <section aria-labelledby="signals-title">
+            <h3 id="signals-title">Signals found</h3>
+            <div id="signals-list" class="matches-list"></div>
+          </section>
+          <section class="actions-section" aria-labelledby="actions-title">
+            <h3 id="actions-title">What to do</h3>
+            <ol id="actions-list" class="actions-list"></ol>
+          </section>
+        </section>
+      </section>
+      <p class="sidepanel-safety">CallGuard is a quick awareness check, not proof that a message is safe.</p>
+    </main>
+  </body>
+</html>

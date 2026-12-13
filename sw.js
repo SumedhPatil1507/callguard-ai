@@ -4,13 +4,17 @@
  */
 "use strict";
 
-const CACHE_NAME = "callguard-shell-v4";
+const CACHE_NAME = "callguard-shell-v7";
 const APP_FILES = [
   "/",
   "/index.html",
+  "/manifest.json",
   "/css/style.css",
+  "/icons/callguard-192.png",
+  "/icons/callguard-512.png",
   "/js/scenarios.js",
   "/js/detector.js",
+  "/js/i18n.js",
   "/js/ui.js"
 ];
 const APP_PATHS = new Set(APP_FILES);
