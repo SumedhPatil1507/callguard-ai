@@ -1,0 +1,24 @@
+name: CallGuard CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax-check all JavaScript files
+        run: find . -type f -name '*.js' -not -path './.git/*' -not -path './node_modules/*' -exec node --check {} \;
+      - name: Run production stress and security tests
+        run: node --test tests/production.test.js
+      - name: Run detector tests
+        run: node tests/detector.test.js
+      - name: Run labeled detector evaluation
+        run: node eval/evaluate.js

@@ -4,7 +4,7 @@
   "private": true,
   "description": "Local-first scam-awareness checker",
   "scripts": {
-    "check": "node --check js/detector.js && node --check js/scenarios.js && node --check js/i18n.js && node --check js/ui.js && node --check sw.js && node --check tests/detector.test.js && node --check tests/scenarios.test.js && node --check tests/ui.test.js && node --check tests/sw.test.js && node --check tests/run-tests.js && node --check extension/background.js && node --check extension/sidepanel.js && node --check extension/prepare.js && node --check extension/js/detector.js && node --check extension/js/scenarios.js",
+    "check": "node --check js/detector.js && node --check js/link-inspector.js && node --check js/scenarios.js && node --check js/i18n.js && node --check js/ui.js && node --check sw.js && node --check tests/detector.test.js && node --check tests/scenarios.test.js && node --check tests/ui.test.js && node --check tests/sw.test.js && node --check tests/run-tests.js && node --check extension/background.js && node --check extension/sidepanel.js && node --check extension/prepare.js && node --check extension/js/detector.js && node --check extension/js/link-inspector.js && node --check extension/js/scenarios.js",
     "test": "node --test",
     "verify": "npm run check && npm test"
   }

@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const { performance } = require("node:perf_hooks");
 const detector = require("../js/detector.js");
+const linkInspector = require("../js/link-inspector.js");
 
 let passed = 0;
 let failed = 0;
@@ -129,6 +130,59 @@ test("protective warnings and scam-awareness examples suppress quoted hooks", fu
     "Scam warning: CBI says act now and share your OTP.",
     "This is an example of a scam: keep this confidential and transfer money."
   ]) assert.equal(detector.analyze(message).score, 0, message);
+});
+
+test("semantic pressure and direct action combine into a strong, inspectable signal", function () {
+  const result = detector.analyze("Your access will be removed unless you transfer the funds today.");
+  assert.ok(result.score >= 41);
+  assert.equal(result.signals.combinationBonus, 45);
+  assert.ok(result.signals.dimensions.some(function (dimension) { return dimension.id === "coercive_urgency"; }));
+  assert.ok(result.signals.dimensions.some(function (dimension) { return dimension.id === "credential_or_payment_demand"; }));
+  assert.equal(result.signals.intent.highRiskActionDemand, true);
+  assert.equal(result.signals.intent.secondPersonDemand, true);
+});
+
+test("defensive clauses are discounted and passive mentions are not treated as demands", function () {
+  for (const message of ["Never share your OTP.", "Police will never call on video.", "Do not click unknown links."]) {
+    const result = detector.analyze(message);
+    assert.equal(result.score, 0, message);
+    assert.equal(result.signals.intent.protective, true, message);
+  }
+  const passive = detector.analyze("The email mentions a payment link and a password reset.");
+  assert.equal(passive.signals.intent.imperativeDemand, false);
+  assert.equal(passive.signals.intent.highRiskActionDemand, false);
+  assert.equal(passive.signals.combinationBonus, 0);
+  assert.ok(passive.score < 21);
+});
+
+test("link inspector extracts bounded URLs, sender headers, and UPI payment details", function () {
+  const message = [
+    "From: State Bank of India <alerts@outlook.com>",
+    "Reply-To: help@evil.example",
+    "Open https://sbi.co.in.attacker.com/login and http://192.0.2.1/update.apk or https://bit.ly/verify",
+    "upi://pay?pa=merchant%40upi&pn=Merchant&am=500&cu=INR"
+  ].join("\n");
+  const inspected = linkInspector.inspect(message);
+  assert.equal(inspected.urls.length, 3);
+  assert.equal(inspected.headers.length, 2);
+  assert.equal(inspected.headers[0].field, "from");
+  assert.equal(inspected.headers[1].field, "reply-to");
+  assert.equal(inspected.upiPayments.length, 1);
+  assert.ok(inspected.findings.some(function (finding) { return finding.type === "deceptive_subdomain"; }));
+  assert.ok(inspected.findings.some(function (finding) { return finding.type === "raw_ip_url"; }));
+  assert.ok(inspected.findings.some(function (finding) { return finding.type === "dangerous_download"; }));
+  assert.ok(inspected.findings.some(function (finding) { return finding.type === "shortened_url"; }));
+  assert.ok(inspected.findings.some(function (finding) { return finding.type === "sender_domain_mismatch"; }));
+  assert.equal(inspected.findings.find(function (finding) { return finding.type === "upi_payment_uri"; }).amount, "500");
+});
+
+test("inspector catches Punycode and bounds long candidates; detector exposes its findings", function () {
+  const inspected = linkInspector.inspect("Visit https://xn--pple-43d.com/login or https://example.com/" + "a".repeat(5000));
+  assert.ok(inspected.findings.some(function (finding) { return finding.type === "idn_punycode"; }));
+  assert.ok(inspected.urls.every(function (url) { return url.length <= linkInspector.maxUrlLength; }));
+  const result = detector.analyze("Install this update: https://download.example/update.apk");
+  assert.ok(hasCategory(result, "link_dangerous_download"));
+  assert.ok(result.signals.linkInspection.findings.some(function (finding) { return finding.type === "dangerous_download"; }));
 });
 
 test("Unicode confusables, zero-width characters, spacing, and leetspeak normalize", function () {

@@ -1,10 +1,10 @@
 # CallGuard AI browser extension
 
-This Manifest V3 extension adds a toolbar side panel and a **Check with CallGuard AI** context-menu action for selected text. It has no host permissions or network requests. Detection calls the same `js/detector.js` and `js/scenarios.js` maintained by the main app; do not edit the generated copies under `extension/js/`.
+This Manifest V3 extension adds a toolbar side panel and a **Check with CallGuard AI** context-menu action for selected text. It has no host permissions or network requests. Detection calls the same `js/detector.js`, `js/link-inspector.js`, and `js/scenarios.js` maintained by the main app; do not edit the generated copies under `extension/js/`.
 
 ## Prepare and load
 
-From the repository root, regenerate the package-local shared assets after changing the canonical detector, scenarios, or stylesheet:
+From the repository root, regenerate the package-local shared assets after changing the canonical detector, link inspector, scenarios, or stylesheet:
 
 ```sh
 node extension/prepare.js

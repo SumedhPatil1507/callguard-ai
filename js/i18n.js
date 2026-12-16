@@ -18,6 +18,56 @@
     "unsafe_app_install", "invoice_domain_spoof", "call_control", "sexual_coercion"
   ]);
 
+  // Country guidance is data-only so the UI can render it with textContent and
+  // safe, fixed links without injecting markup or making network requests.
+  const OFFICIAL_HELP = Object.freeze({
+    regions: Object.freeze({
+      india: Object.freeze({
+        title: "India",
+        guidance: "If money was lost or financial access was shared, call 1930 promptly and report at the National Cyber Crime Reporting Portal. For a suspected fraud call, SMS, or WhatsApp message that has not caused a loss, report it through Chakshu on Sanchar Saathi.",
+        scope: "1930 is for financial cyber fraud. Chakshu is for suspicious communications; it does not replace reporting a loss. Contact your bank using the number on your card or its official app.",
+        emergency: "If you are in immediate danger, contact local emergency services.",
+        links: Object.freeze([
+          Object.freeze({ label: "Call 1930", href: "tel:1930" }),
+          Object.freeze({ label: "National Cyber Crime Reporting Portal", href: "https://cybercrime.gov.in/" }),
+          Object.freeze({ label: "Chakshu on Sanchar Saathi", href: "https://sancharsaathi.gov.in/sfc/" })
+        ])
+      }),
+      us: Object.freeze({
+        title: "United States",
+        guidance: "Report scams to the Federal Trade Commission. For internet-enabled crime, you can also report to the FBI Internet Crime Complaint Center. If you paid or shared account details, contact your bank or card issuer using its official app or the number on your card.",
+        scope: "FTC and IC3 reports help authorities identify patterns; filing a report does not guarantee recovery or an investigation.",
+        emergency: "For immediate danger in the United States, call 911.",
+        links: Object.freeze([
+          Object.freeze({ label: "ReportFraud.ftc.gov", href: "https://reportfraud.ftc.gov/" }),
+          Object.freeze({ label: "FBI Internet Crime Complaint Center (IC3)", href: "https://www.ic3.gov/" }),
+          Object.freeze({ label: "Call 911", href: "tel:911" })
+        ])
+      }),
+      uk: Object.freeze({
+        title: "United Kingdom",
+        guidance: "Call 159 to reach the fraud team at participating banks if you are unsure about a bank call or payment. Report fraud and cyber crime through Report Fraud in England, Wales, and Northern Ireland. In Scotland, contact Police Scotland on 101.",
+        scope: "159 connects to participating banks; if your bank is not available, use the number on your card or its official app. Report Fraud replaced Action Fraud on 4 December 2025.",
+        emergency: "For immediate danger in the UK, call 999.",
+        links: Object.freeze([
+          Object.freeze({ label: "Call 159 (participating banks)", href: "tel:159" }),
+          Object.freeze({ label: "Report Fraud", href: "https://www.reportfraud.police.uk/" }),
+          Object.freeze({ label: "Police Scotland: call 101", href: "tel:101" }),
+          Object.freeze({ label: "Call 999", href: "tel:999" })
+        ])
+      }),
+      global: Object.freeze({
+        title: "EU / Global",
+        guidance: "Contact your bank or card issuer through the number on your card or its official app. Report the incident to your national police or cybercrime authority.",
+        scope: "There is no single worldwide fraud-reporting number or portal. Reporting routes and emergency numbers vary by country; this quick check cannot submit a report or verify an organization for you.",
+        emergency: "In immediate danger, call your local emergency service. EU-wide, 112 reaches emergency services.",
+        links: Object.freeze([
+          Object.freeze({ label: "EU emergency number 112 information", href: "https://europa.eu/youreurope/citizens/travel/security-and-emergencies/emergency/index_en.htm" })
+        ])
+      })
+    })
+  });
+
   /**
    * @typedef {Object} LocaleMessages
    * @property {string} speechLocale BCP-47 locale used by browser voice APIs.
@@ -53,7 +103,18 @@
         summaryEmpty: "Paste a message to check for common scam warning signs. Leave out private information.",
         summarySignals: "Possible pressure signs: {signals}. Verify independently before acting.",
         summarySafe: "No strong hooks from this starter check were found. Scams can still look ordinary, so verify unexpected requests independently.",
-        statusCheckError: "The message could not be checked. Pause and verify any request using contact details you find independently."
+        statusCheckError: "The message could not be checked. Pause and verify any request using contact details you find independently.",
+        stopTitle: "Stop Before You Act",
+        blockedOtp: "Do NOT share an OTP or UPI PIN.",
+        blockedApps: "Do NOT install APKs or screen-sharing apps.",
+        blockedHangup: "Hang up and verify independently using a trusted number or official app.",
+        copyFamily: "Copy safe summary for family",
+        region: "Region / Country",
+        officialHelp: "Official Help & Safe Checks",
+        helpScopeLabel: "Scope and safe verification",
+        helpLinkLabel: "Official reporting and emergency routes",
+        helpOffline: "This guidance is available offline. Official portals need an internet connection. Always confirm contact details independently.",
+        helpRegionNames: { india: "India", us: "United States", uk: "United Kingdom", global: "EU / Global" }
       }),
       tiers: { "Likely Safe": "Likely Safe", Caution: "Caution", "High Risk": "High Risk", "Scam Likely": "Scam Likely", EMPTY: "Add a message to check" },
       categories: { authority: "Authority or identity claim", urgency: "Urgency or deadline pressure", payment_or_access: "Payment or code request", remote_access_or_link: "Link or remote-access pressure", secrecy: "Secrecy or isolation request", call_forwarding: "Call-forwarding code request", sms_short_link: "Shortened SMS link", unknown_sender_lure: "Unknown sender or forwarded lure", upi_collect_trap: "UPI collect or PIN trap", unsafe_app_install: "APK or screen-sharing request", invoice_domain_spoof: "Invoice or sender-domain pressure", call_control: "Call or video control", sexual_coercion: "Blackmail or sextortion threat" },
@@ -195,6 +256,7 @@
   return Object.freeze({
     defaultLocale: DEFAULT_LOCALE,
     categoryKeys: CATEGORIES,
+    officialHelp: OFFICIAL_HELP,
     catalog: catalog,
     get: function (locale) { return catalog[locale] || catalog[DEFAULT_LOCALE]; }
   });

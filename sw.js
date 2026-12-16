@@ -4,7 +4,7 @@
  */
 "use strict";
 
-const CACHE_NAME = "callguard-shell-v7";
+const CACHE_NAME = "callguard-shell-v8";
 const APP_FILES = [
   "/",
   "/index.html",
@@ -13,6 +13,7 @@ const APP_FILES = [
   "/icons/callguard-192.png",
   "/icons/callguard-512.png",
   "/js/scenarios.js",
+  "/js/link-inspector.js",
   "/js/detector.js",
   "/js/i18n.js",
   "/js/ui.js"

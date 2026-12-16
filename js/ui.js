@@ -25,11 +25,15 @@
     const speechStopButton = document.getElementById("speech-stop-button");
     const fileInput = document.getElementById("file-input");
     const uploadStatus = document.getElementById("upload-status");
+    const audioPreviewContainer = document.getElementById("audio-preview-container");
     const languageSelect = document.getElementById("language-select");
     const channelSelect = document.getElementById("channel-select");
+    const regionSelect = document.getElementById("region-select");
+    const regionHelpContent = document.getElementById("region-help-content");
     const voiceStatus = document.getElementById("voice-status");
     const presetList = document.getElementById("preset-list");
     const resultPanel = document.getElementById("result-panel");
+    const stopBeforeAct = document.getElementById("stop-before-act");
     const resultIcon = document.getElementById("result-icon");
     const resultBadge = document.getElementById("result-badge");
     const verdict = document.getElementById("verdict");
@@ -45,7 +49,7 @@
     const scenarios = window.CallGuardScenarios;
     const i18n = window.CallGuardI18n;
 
-    if (!input || !analyzeButton || !clearButton || !microphoneButton || !speechGuidanceButton || !speechStopButton || !fileInput || !uploadStatus || !languageSelect || !channelSelect || !voiceStatus || !presetList || !resultPanel || !resultIcon || !resultBadge || !verdict || !explanation || !matchesList || !actionsList || !copySummaryButton || !copyStatus || !copyFallback || !announcer || !characterCount || !detector || typeof detector.analyze !== "function" || !i18n || typeof i18n.get !== "function") return;
+    if (!input || !analyzeButton || !clearButton || !microphoneButton || !speechGuidanceButton || !speechStopButton || !fileInput || !uploadStatus || !audioPreviewContainer || !languageSelect || !channelSelect || !voiceStatus || !presetList || !resultPanel || !resultIcon || !resultBadge || !verdict || !explanation || !matchesList || !actionsList || !copySummaryButton || !copyStatus || !copyFallback || !announcer || !characterCount || !detector || typeof detector.analyze !== "function" || !i18n || typeof i18n.get !== "function") return;
     if (document.documentElement.dataset.callGuardReady === "true") return;
     document.documentElement.dataset.callGuardReady = "true";
 
@@ -63,11 +67,13 @@
     let speechRequestId = 0;
     let copyRequestId = 0;
     let messages = i18n.get(languageSelect.value || i18n.defaultLocale);
+    const defaultMessages = i18n.get(i18n.defaultLocale);
     let latestResult = null;
     let uploadRequestId = 0;
     let settingUploadedText = false;
     let tesseractLoadPromise = null;
     let activeOcrWorker = null;
+    let audioPreviewUrl = "";
     const maxUploadBytes = 15 * 1024 * 1024;
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const speechAvailable = Boolean(window.speechSynthesis && typeof window.speechSynthesis.speak === "function" && typeof window.speechSynthesis.cancel === "function" && typeof window.SpeechSynthesisUtterance === "function");
@@ -98,6 +104,53 @@
       }, template);
     }
 
+    function label(key, fallback) {
+      return safeText(messages.labels[key], safeText(defaultMessages.labels[key], fallback || key));
+    }
+
+    function renderRegionHelp() {
+      if (!regionSelect || !regionHelpContent || !i18n.officialHelp || !i18n.officialHelp.regions) return;
+      const region = i18n.officialHelp.regions[regionSelect.value] || i18n.officialHelp.regions.india;
+      if (!region) return;
+      regionHelpContent.replaceChildren();
+
+      const guidance = document.createElement("p");
+      guidance.className = "region-guidance-copy";
+      guidance.textContent = region.guidance;
+      regionHelpContent.appendChild(guidance);
+
+      const scope = document.createElement("p");
+      scope.className = "region-scope-copy";
+      const scopeLabel = document.createElement("strong");
+      scopeLabel.textContent = label("helpScopeLabel", "Scope and safe verification") + ": ";
+      scope.appendChild(scopeLabel);
+      const scopeText = document.createElement("span");
+      scopeText.textContent = region.scope + " " + region.emergency;
+      scope.appendChild(scopeText);
+      regionHelpContent.appendChild(scope);
+
+      const linksTitle = document.createElement("h3");
+      linksTitle.className = "region-links-title";
+      linksTitle.textContent = label("helpLinkLabel", "Official reporting and emergency routes");
+      regionHelpContent.appendChild(linksTitle);
+
+      const linksList = document.createElement("ul");
+      linksList.className = "region-links-list";
+      region.links.forEach(function (entry) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.textContent = entry.label;
+        link.setAttribute("href", entry.href);
+        if (/^https:\/\//.test(entry.href)) {
+          link.setAttribute("target", "_blank");
+          link.setAttribute("rel", "noopener noreferrer");
+        }
+        item.appendChild(link);
+        linksList.appendChild(item);
+      });
+      regionHelpContent.appendChild(linksList);
+    }
+
     function applyStaticTranslations() {
       const labels = messages.labels;
       localizedText("page-title", labels.tagline);
@@ -114,6 +167,14 @@
       localizedText("actions-title", labels.actionsTitle);
       localizedText("safety-copy", labels.safety);
       localizedText("voice-help", labels.voiceHelp);
+      localizedText("stop-before-act-title", label("stopTitle", "Stop Before You Act"));
+      localizedText("blocked-action-otp", label("blockedOtp", "Do NOT share an OTP or UPI PIN."));
+      localizedText("blocked-action-apps", label("blockedApps", "Do NOT install APKs or screen-sharing apps."));
+      localizedText("blocked-action-hangup", label("blockedHangup", "Hang up and verify independently using a trusted number or official app."));
+      localizedText("official-help-title", label("officialHelp", "Official Help & Safe Checks"));
+      localizedText("region-label", label("region", "Region / Country"));
+      localizedText("help-offline-note", label("helpOffline", "This guidance is available offline. Official portals need an internet connection. Always confirm contact details independently."));
+      copySummaryButton.textContent = label("copyFamily", "Copy safe summary for family");
       input.setAttribute("placeholder", labels.placeholder);
       analyzeButton.textContent = labels.analyze;
       clearButton.textContent = labels.clear;
@@ -127,6 +188,13 @@
           if (labels.channels[option.value]) option.textContent = labels.channels[option.value];
         });
       }
+      if (regionSelect && regionSelect.options) {
+        Array.prototype.forEach.call(regionSelect.options, function (option) {
+          const names = labels.helpRegionNames || defaultMessages.labels.helpRegionNames || {};
+          if (names[option.value]) option.textContent = names[option.value];
+        });
+      }
+      renderRegionHelp();
       updateCharacterCount();
       if (!speechAvailable) {
         speechGuidanceButton.setAttribute("aria-label", labels.speechUnsupported);
@@ -288,6 +356,35 @@
       if (activeOcrWorker && typeof activeOcrWorker.terminate === "function") {
         try { activeOcrWorker.terminate(); } catch (_error) { /* Ignore a worker that is already stopping. */ }
         activeOcrWorker = null;
+      }
+    }
+
+    function clearAudioPreview() {
+      audioPreviewContainer.replaceChildren();
+      if (audioPreviewUrl && window.URL && typeof window.URL.revokeObjectURL === "function") {
+        try { window.URL.revokeObjectURL(audioPreviewUrl); } catch (_error) { /* The browser may already have released this URL. */ }
+      }
+      audioPreviewUrl = "";
+    }
+
+    function showAudioFile(file) {
+      clearAudioPreview();
+      if (!window.URL || typeof window.URL.createObjectURL !== "function") {
+        setUploadStatus("This browser cannot play a local voice file. Try playing it on another device and use Start microphone.");
+        return;
+      }
+      try {
+        audioPreviewUrl = window.URL.createObjectURL(file);
+        const player = document.createElement("audio");
+        player.controls = true;
+        player.preload = "metadata";
+        player.src = audioPreviewUrl;
+        player.setAttribute("aria-label", "Play uploaded voice file");
+        audioPreviewContainer.appendChild(player);
+        setUploadStatus("Voice file ready. Play it aloud near your microphone, then select Start microphone to transcribe. Browser speech recognition cannot transcribe an uploaded audio file directly.");
+      } catch (_error) {
+        clearAudioPreview();
+        setUploadStatus("This voice file could not be opened. Try another audio file or use Start microphone.");
       }
     }
 
@@ -480,6 +577,7 @@
       fileInput.value = "";
       if (!file) return;
       cancelPendingUpload();
+      clearAudioPreview();
       const requestId = ++uploadRequestId;
       stopMicrophone(false);
       cancelSpokenGuidance();
@@ -490,7 +588,8 @@
       }
       if (/\.(txt|md|eml)$/i.test(file.name)) readTextFile(file, requestId);
       else if (/\.(png|jpe?g|webp)$/i.test(file.name)) readImageFile(file, requestId);
-      else setUploadStatus("Choose a .txt, .eml, .md, .png, .jpg, .jpeg, or .webp file.");
+      else if (/\.(wav|mp3|m4a|ogg|webm|aac|flac)$/i.test(file.name) || /^audio\//i.test(file.type)) showAudioFile(file);
+      else setUploadStatus("Choose a text, image, or audio file such as .txt, .png, .mp3, .wav, .m4a, .ogg, or .webm.");
     }
 
     function setActivePreset(activeId) {
@@ -511,6 +610,8 @@
       copyFallback.value = "";
       copyFallback.hidden = true;
       copyRequestId += 1;
+      if (stopBeforeAct) stopBeforeAct.hidden = true;
+      copySummaryButton.hidden = true;
       resultPanel.removeAttribute("data-level");
       resultPanel.hidden = true;
     }
@@ -525,12 +626,15 @@
       const requestedTier = safeText(result && result.tier, "Caution");
       const tier = Object.prototype.hasOwnProperty.call(TIER_PRESENTATION, requestedTier) ? requestedTier : "Caution";
       const presentation = TIER_PRESENTATION[tier];
+      const showInterruption = tier === "High Risk" || tier === "Scam Likely";
       const matches = result && Array.isArray(result.matches) ? result.matches : [];
       const actions = result && Array.isArray(result.actions) ? result.actions : [];
 
       // Every evaluation replaces all result content before adding the new result.
       resetResultContent();
       resultPanel.dataset.level = presentation.level;
+      if (stopBeforeAct) stopBeforeAct.hidden = !showInterruption;
+      copySummaryButton.hidden = !showInterruption;
       resultIcon.textContent = presentation.icon;
       const translatedTier = safeText(messages.tiers[tier], tier);
       resultBadge.textContent = tier === "EMPTY" ? messages.labels.emptyBadge : translatedTier;
@@ -697,6 +801,7 @@
       window.clearTimeout(debounceTimer);
       window.clearTimeout(unlockTimer);
       cancelPendingUpload();
+      clearAudioPreview();
       stopMicrophone(false);
       recognitionMessage = "";
       cancelSpokenGuidance();
@@ -764,6 +869,7 @@
     analyzeButton.addEventListener("click", analyzeFromControl);
     clearButton.addEventListener("click", clearAll);
     copySummaryButton.addEventListener("click", copySafeSummary);
+    if (regionSelect) regionSelect.addEventListener("change", renderRegionHelp);
     updateMicrophoneButton(false, false);
     speechGuidanceButton.disabled = !speechAvailable;
     speechStopButton.disabled = !speechAvailable;
