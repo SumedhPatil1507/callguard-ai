@@ -17,7 +17,7 @@
   const MAX_URLS = 4;
   const MAX_EMAILS = 50;
   const SHORTENERS = Object.freeze(["bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "ow.ly", "buff.ly", "cutt.ly", "rb.gy", "shorturl.at", "rebrand.ly", "lnkd.in"]);
-  const OFFICIAL_TERMS = /\b(?:bank|banking|kyc|rbi|reserve bank|sbi|state bank|hdfc|icici|axis bank|government|govt|income tax|tax department|police|cyber ?crime|cbi|customs|uidai|aadhaar|passport|court|official|support|security)\b/i;
+  const OFFICIAL_TERMS = /\b(?:bank|banking|kyc|rbi|reserve bank|sbi|state bank|hdfc|icici|axis bank|government|govt|gov|income tax|tax department|police|cyber ?crime|cbi|customs|uidai|aadhaar|passport|court|official)\b/i;
   const FREE_EMAIL_DOMAINS = Object.freeze(["gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "outlook.com", "hotmail.com", "live.com", "icloud.com", "proton.me", "protonmail.com", "aol.com", "rediffmail.com"]);
   const TRUSTED_ROOTS = Object.freeze({
     "sbi.co.in": ["sbi", "state bank"], "onlinesbi.sbi": ["sbi", "state bank"],

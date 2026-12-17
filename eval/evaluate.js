@@ -65,7 +65,7 @@ dataset.forEach(function (example) {
 
 const overallCounts = confusion(rows);
 const overall = metrics(overallCounts);
-const categories = Array.from(new Set(dataset.filter(function (row) { return row.label === "scam"; }).map(function (row) { return row.category; }))).sort();
+const categories = Array.from(new Set(dataset.map(function (row) { return row.category; }))).sort();
 
 process.stdout.write("CallGuard offline evaluation\n");
 process.stdout.write("Examples: " + dataset.length + " | positive threshold: score >= " + POSITIVE_THRESHOLD + " | FPR limit: " + formatRate(MAX_FPR) + " | FNR limit: " + formatRate(MAX_FNR) + "\n\n");
@@ -74,15 +74,25 @@ process.stdout.write("Confusion matrix (actual rows, predicted columns)\n");
 process.stdout.write("                 Predicted scam  Predicted benign\n");
 process.stdout.write("Actual scam      " + String(overallCounts.tp).padStart(8) + "  " + String(overallCounts.fn).padStart(15) + "\n");
 process.stdout.write("Actual benign    " + String(overallCounts.fp).padStart(8) + "  " + String(overallCounts.tn).padStart(15) + "\n\n");
-process.stdout.write("Per-category metrics (each scam category vs all benign examples)\n");
-process.stdout.write("Category                         N   Precision   Recall     FNR     FPR   TP FP FN TN\n");
+process.stdout.write("Per-category metrics (scam slice vs benign slice; benign categories show their own negatives)\n");
+process.stdout.write("Category                         N   Scam  Benign  Precision  Recall    FNR    FPR\n");
 const categoryReports = categories.map(function (category) {
-  const positiveRows = rows.filter(function (row) { return row.example.category === category && row.actual; });
-  const benignRows = rows.filter(function (row) { return !row.actual; });
-  const counts = confusion(positiveRows.concat(benignRows));
+  const categoryIsScam = dataset.some(function (row) { return row.category === category && row.label === "scam"; });
+  const positiveRows = rows.filter(function (row) {
+    return categoryIsScam ? row.example.category === category && row.actual : row.actual;
+  });
+  const benignRows = rows.filter(function (row) {
+    return categoryIsScam ? !row.actual : row.example.category === category && !row.actual;
+  });
+  const categoryRows = positiveRows.concat(benignRows);
+  const counts = confusion(categoryRows);
   const report = metrics(counts);
-  process.stdout.write(category.padEnd(32) + String(positiveRows.length).padStart(2) + "  " + formatRate(report.precision).padStart(9) + "  " + formatRate(report.recall).padStart(8) + "  " + formatRate(report.fnr).padStart(7) + "  " + formatRate(report.fpr).padStart(7) + "  " + counts.tp + "  " + counts.fp + "  " + counts.fn + "  " + counts.tn + "\n");
-  return { category: category, metrics: report, counts: counts };
+  const sampleCount = categoryRows.length;
+  const precision = counts.tp + counts.fp ? formatRate(report.precision) : "—";
+  const recall = counts.tp + counts.fn ? formatRate(report.recall) : "—";
+  const fnr = counts.tp + counts.fn ? formatRate(report.fnr) : "—";
+  process.stdout.write(category.padEnd(32) + String(sampleCount).padStart(3) + "  " + String(positiveRows.length).padStart(4) + "  " + String(benignRows.length).padStart(6) + "  " + precision.padStart(9) + "  " + recall.padStart(7) + "  " + fnr.padStart(6) + "  " + formatRate(report.fpr).padStart(6) + "\n");
+  return { category: category, metrics: report, counts: counts, hasScamSupport: counts.tp + counts.fn > 0 };
 });
 
 process.stdout.write("\nLatency (ms): p50 " + percentile(latencies, 0.50).toFixed(4) + " | p95 " + percentile(latencies, 0.95).toFixed(4) + " | p99 " + percentile(latencies, 0.99).toFixed(4) + "\n");
@@ -90,7 +100,7 @@ const failures = [];
 if (overall.fpr > MAX_FPR) failures.push("overall FPR " + formatRate(overall.fpr) + " exceeds " + formatRate(MAX_FPR));
 if (overall.fnr > MAX_FNR) failures.push("overall FNR " + formatRate(overall.fnr) + " exceeds " + formatRate(MAX_FNR));
 categoryReports.forEach(function (report) {
-  if (report.metrics.fnr > MAX_FNR) failures.push(report.category + " FNR " + formatRate(report.metrics.fnr) + " exceeds " + formatRate(MAX_FNR));
+  if (report.hasScamSupport && report.metrics.fnr > MAX_FNR) failures.push(report.category + " FNR " + formatRate(report.metrics.fnr) + " exceeds " + formatRate(MAX_FNR));
   if (report.metrics.fpr > MAX_FPR) failures.push(report.category + " FPR " + formatRate(report.metrics.fpr) + " exceeds " + formatRate(MAX_FPR));
 });
 if (failures.length) {

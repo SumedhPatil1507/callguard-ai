@@ -437,6 +437,8 @@
     const before = clause.slice(0, localPosition);
 
     if (isEducationalClause(clause)) return true;
+    if (rule.category === "payment_or_access" && /\bdelivery\s*\|?\s*otp\b/.test(text)
+      && /\bonly when\b[^|]{0,80}\b(?:at your door|at the door|with the parcel)\b/.test(text)) return true;
     if (clauseInfo.start > 0) {
       const previousEnd = clauseInfo.start - 1;
       const previousStart = text.lastIndexOf("|", previousEnd - 1) + 1;
@@ -444,19 +446,21 @@
     }
 
     if (rule.category === "payment_or_access") {
+      if (/\bdelivery\s*\|?\s*otp\b/.test(clause) && /\bonly when\b[^|]{0,80}\b(?:at your door|at the door|with the parcel)\b/.test(clause)) return true;
+      if (/\bpassword (?:expires|expiration|reset)\b/.test(clause) && /\b(?:never ask|do not ask|don't ask)\b[^|]{0,50}\bpassword\b/.test(text)) return true;
       if (/\b(?:never|don't|dont|do not|shouldn't|should not) (?:ever )?(?:share|give|reveal|send|provide|enter|install|transfer|pay|click)(?: [\p{L}\p{N}'_-]+){0,5}(?: |$)/u.test(before)) return true;
       if (/\b(?:will|would|should|does) (?:never|not) (?:ask|request|need|require)(?: [\p{L}\p{N}'_-]+){0,5}(?: |$)/u.test(before)) return true;
       if (/\b(?:banks?|police|officials?|government|real support teams?) (?:do not|don't|dont|never|won't) (?:ask|request|need|require)(?: [\p{L}\p{N}'_-]+){0,6}\b/.test(clause)) return true;
     }
     if (rule.category === "authority" && (/\b(?:will|would|does|do) (?:never|not) (?:ask|call|contact|arrest|demand)(?: [\p{L}\p{N}'_-]+){0,5}(?: |$)/u.test(clause) || /\b(?:won't|wouldn't|doesn't|don't) (?:ask|call|contact|arrest|demand)(?: [\p{L}\p{N}'_-]+){0,5}(?: |$)/u.test(clause))) return true;
-    if (rule.category === "authority" && /\b(?:lost access to my phone|my phone was stolen)\b/.test(clause) && !/\b(?:accident|arrest|transfer|send money|upi|otp|urgent|stay on the line|do not call|don't call)\b/.test(text)) return true;
+    if (rule.category === "authority" && (/\bno (?:customs|delivery|release) fee\b/.test(clause) || /\b(?:lost access to my phone|my phone was stolen)\b/.test(clause) && !/\b(?:accident|arrest|transfer|send money|upi|otp|urgent|stay on the line|do not call|don't call)\b/.test(text))) return true;
     if (rule.category === "remote_access_or_link") {
       if (/\b(?:never|don't|dont|do not|shouldn't|should not) (?:ever )?(?:click|open|tap|scan|install|download|share)(?: [\p{L}\p{N}'_-]+){0,6}(?: |$)/u.test(before)) return true;
       if (/\b(?:track|tracking|view|check)\b[^|]{0,50}\b(?:delivery|order|parcel)\b/.test(clause) && !/\b(?:urgent|immediately|otp|payment|pay|transfer|blocked|suspended|arrest)\b/.test(clause)) return true;
     }
     if (rule.category === "urgency") {
       if (/\bnot urgent\b/.test(clause) || /\bno need to (?:act|respond|worry|rush)\b/.test(clause) || /\b(?:account|card|service) (?:is )?not (?:blocked|suspended|locked)\b/.test(clause) || /\b(?:no|not a|isn't a|is not a) (?:current )?(?:arrest warrant|deadline|urgency)\b/.test(clause)) return true;
-      if (/\b(?:pick up|meet me|running late|call me|bring it|birthday|dinner|station|clinic|mum|mom|dad|family)\b/.test(clause) && !/\b(?:arrest|warrant|suspend(?:ed|ion)?|blocked|otp|payment|pay|transfer|account|immediately|act now|final warning|password|pin)\b/.test(clause)) return true;
+      if (/\b(?:pick up|meet me|running late|call me|bring it|birthday|dinner|station|clinic|mum|mom|dad|family|school|nurse|fever|doctor|medicine)\b/.test(text) && !/\b(?:arrest|warrant|suspend(?:ed|ion)?|blocked|otp|payment|pay|transfer|account|immediately|act now|final warning|password|pin)\b/.test(text)) return true;
       if (/\b(?:delivery|appointment|pickup|reservation|meeting)\b/.test(clause) && !/\b(?:arrest|warrant|suspend(?:ed|ion)?|blocked|otp|payment|pay|transfer|account|immediately|act now|final warning)\b/.test(clause)) return true;
     }
     return false;
@@ -518,7 +522,7 @@
       const educationalClause = isEducationalClause(clause);
       const action = ACTION_DEMAND_PATTERN.test(clause);
       const defensiveAction = DEFENSIVE_PATTERN.test(clause) && HIGH_RISK_ACTION_PATTERN.test(clause)
-        && !/\b(?:tell|call|contact|stay|remain|keep)\b/.test(clause);
+        && !/\b(?:do not tell|don't tell|dont tell|do not call|don't call|dont call|stay|remain|keep)\b/.test(clause);
       const defensiveAuthority = /\b(?:police|bank|officials?|government|real support teams?)\b.{0,35}\b(?:will never|would never|do not|don't|dont|won't|wouldn't)\b.{0,25}\b(?:call|ask|contact|demand|arrest)\b/u.test(clause);
       const defensiveClause = defensiveAction || defensiveAuthority;
       educational = educational || educationalClause;
@@ -760,6 +764,19 @@
       });
       score += contribution;
     });
+
+    // A directly requested credential, payment, device-access, or login action
+    // is independently high risk, even when a new pretext uses no legacy nouns.
+    // Protective guidance and verified doorstep delivery OTPs are excluded.
+    const directSensitiveAction = /\b(?:share|send|give|read|tell|reveal|provide|enter|type|transfer|move|pay|approve|accept|install|download|open|click|tap|scan|connect|grant|verify|confirm|reply with|use|visit)\b(?:\s+[\p{L}\p{N}'_-]+){0,9}\s+\b(?:otp|one time code|verification code|code|password|pin|cvv|credentials?|card details|account details|bank details|money|funds|payment|amount|balance|wallet|upi|screen|device access|app|apk|link|login|account|identity|parcel|redelivery amount|release fee|customs fee|recording|video|photos?)\b/u.test(normalized)
+      || /\b(?:code bhej do|fee pay karo|payment karo|payment kar do|paise kar do|pin dalo|request approve karo|apk install karo|link kholo|paise bhejo)\b/u.test(normalized);
+    const safeDoorstepOtp = /\bdelivery otp\b/.test(normalized) && /\bonly when\b[^|]{0,80}\b(?:at your door|at the door|with the parcel)\b/.test(normalized);
+    const protectiveLanguage = intent.protective || intent.educational || /\b(?:never share|do not share|don't share|banks? will never ask|will never call to ask|only in the app you opened|using the usual date|already on file|no payment is required)\b/.test(normalized);
+    if (directSensitiveAction && !safeDoorstepOtp && !protectiveLanguage) score += 25;
+
+    const coerciveSecrecy = /\b(?:keep (?:this|it) (?:private|confidential|quiet)|do not contact|don't contact|do not tell|don't tell|stay on the call|stay on the line|remain on the call)\b/.test(normalized);
+    const authorityPretext = /\b(?:case officer|case support|case coordination|investigation unit|government|police|cyber police|customs|bank|verification desk|account review)\b/.test(normalized);
+    if (coerciveSecrecy && authorityPretext && !protectiveLanguage) score += 25;
 
     const combinationBonus = intent.coercivePressure && intent.highRiskActionDemand && !intent.protective && !intent.educational ? 45 : 0;
     score += combinationBonus;

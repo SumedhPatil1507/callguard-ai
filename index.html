@@ -122,6 +122,27 @@
             <h4 id="actions-title">What to do right now</h4>
             <ol class="actions-list" id="actions-list"></ol>
           </section>
+
+          <section class="edge-export" aria-labelledby="edge-export-title">
+            <h4 id="edge-export-title">Help improve scam checks</h4>
+            <p>Optionally export a locally sanitized example. Review the redacted text before copying or downloading.</p>
+            <button class="button button-secondary" id="edge-export-open" type="button" aria-expanded="false" aria-controls="edge-export-content">Export sanitized edge case</button>
+            <div class="edge-export-content" id="edge-export-content" hidden>
+              <label for="edge-export-label">Optional label</label>
+              <select id="edge-export-label">
+                <option value="">No label</option>
+                <option value="Missed scam">Missed scam</option>
+                <option value="False alarm">False alarm</option>
+              </select>
+              <p class="edge-export-note">Likely phone numbers, emails, links, tokens, and numeric identifiers are replaced on this device.</p>
+              <pre class="edge-export-preview" id="edge-export-preview" aria-label="Preview of sanitized text" tabindex="0"></pre>
+              <div class="edge-export-actions">
+                <button class="button button-secondary" id="edge-export-copy" type="button">Copy JSON</button>
+                <button class="button button-secondary" id="edge-export-download" type="button">Download JSON</button>
+              </div>
+              <p class="edge-export-status" id="edge-export-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+            </div>
+          </section>
         </section>
       </section>
 

@@ -15,9 +15,11 @@ jobs:
         with:
           node-version: 22
       - name: Syntax-check all JavaScript files
-        run: find . -type f -name '*.js' -not -path './.git/*' -not -path './node_modules/*' -exec node --check {} \;
+        run: find . -type f -name '*.js' -not -path './.git/*' -not -path './node_modules/*' -print0 | xargs -0 -r -n 1 node --check
       - name: Run production stress and security tests
         run: node --test tests/production.test.js
+      - name: Run service-worker cache lifecycle tests
+        run: node --test tests/sw.test.js
       - name: Run detector tests
         run: node tests/detector.test.js
       - name: Run labeled detector evaluation

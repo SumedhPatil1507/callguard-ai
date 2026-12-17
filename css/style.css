@@ -126,6 +126,17 @@ kbd { padding: .05rem .3rem; border: 1px solid var(--line); border-radius: .25re
 .copy-summary-button { margin-top: 1rem; }
 .copy-status { margin: .45rem 0 0; color: var(--safe); font-size: .88rem; font-weight: 650; }
 .copy-fallback { width: 100%; min-height: 6rem; margin-top: .5rem; padding: .65rem .75rem; resize: vertical; border: 1px solid #839598; border-radius: .5rem; background: #fff; color: var(--ink); font-size: .88rem; }
+.edge-export { display: grid; gap: .5rem; margin-top: 1rem; padding: .85rem .95rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); }
+.edge-export h4, .edge-export p { margin: 0; }
+.edge-export h4 { font-size: .95rem; }
+.edge-export > p, .edge-export-note { color: var(--muted); font-size: .86rem; }
+.edge-export-content { display: grid; gap: .5rem; margin-top: .25rem; }
+.edge-export-content[hidden] { display: none; }
+.edge-export-content label { margin: 0; font-size: .85rem; font-weight: 650; }
+.edge-export-content select { width: min(100%, 22rem); min-height: 2.5rem; }
+.edge-export-preview { max-height: 14rem; overflow: auto; margin: 0; padding: .75rem; border: 1px solid #c5d0d0; border-radius: .5rem; background: #f8faf9; color: var(--ink); font: .86rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.edge-export-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.edge-export-status { color: var(--safe); font-size: .86rem; font-weight: 600; }
 .official-help { margin-top: 1rem; padding: 1rem 1.15rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); }
 .official-help h2 { margin-bottom: .5rem; font-size: 1.05rem; }
 .region-selector-field { width: min(100%, 18rem); margin: 0 0 .65rem; }

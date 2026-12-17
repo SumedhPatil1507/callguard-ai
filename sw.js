@@ -4,7 +4,8 @@
  */
 "use strict";
 
-const CACHE_NAME = "callguard-shell-v8";
+// Bump this semantic version whenever a deployed app-shell asset changes.
+const CACHE_NAME = "callguard-v1.0.0";
 const APP_FILES = [
   "/",
   "/index.html",
@@ -24,18 +25,23 @@ const APP_PATHS = new Set(APP_FILES);
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(function (cache) { return cache.addAll(APP_FILES); })
+      .then(function (cache) {
+        const freshRequests = APP_FILES.map(function (file) {
+          return new Request(new URL(file, self.location.origin), { cache: "reload" });
+        });
+        return cache.addAll(freshRequests);
+      })
       .then(function () { return self.skipWaiting(); })
   );
 });
 
-/** Remove older CallGuard shell caches and take control of open pages. */
+/** Remove every prior CallGuard cache and take control of open pages. */
 self.addEventListener("activate", function (event) {
   event.waitUntil(
     caches.keys()
       .then(function (names) {
         return Promise.all(names.filter(function (name) {
-          return name.indexOf("callguard-shell-") === 0 && name !== CACHE_NAME;
+          return name.indexOf("callguard-") === 0 && name !== CACHE_NAME;
         }).map(function (name) { return caches.delete(name); }));
       })
       .then(function () { return self.clients.claim(); })
@@ -43,9 +49,10 @@ self.addEventListener("activate", function (event) {
 });
 
 /**
- * Refresh allowlisted, same-origin app files from the network first. Cached
- * copies serve as offline fallbacks; a missing script or style gets a plain
- * 503 response instead of invalid HTML.
+ * Revalidate allowlisted app files from the network first. Versioned install
+ * caches and HTTP cache revalidation prevent a prior deployment's HTML/JS
+ * from being used when a new deployment is reachable. The active version's
+ * cache remains an offline fallback; missing scripts/styles never get HTML.
  */
 self.addEventListener("fetch", function (event) {
   const request = event.request;
@@ -54,7 +61,7 @@ self.addEventListener("fetch", function (event) {
 
   event.respondWith(
     caches.open(CACHE_NAME).catch(function () { return null; }).then(function (cache) {
-      return fetch(request).then(function (response) {
+      return fetch(request, { cache: "no-cache" }).then(function (response) {
         if (!response || !response.ok) return response;
         if (!cache) return response;
         const copy = response.clone();

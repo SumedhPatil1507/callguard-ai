@@ -43,13 +43,20 @@
     const copySummaryButton = document.getElementById("copy-summary-button");
     const copyStatus = document.getElementById("copy-status");
     const copyFallback = document.getElementById("copy-fallback");
+    const edgeExportOpen = document.getElementById("edge-export-open");
+    const edgeExportContent = document.getElementById("edge-export-content");
+    const edgeExportLabel = document.getElementById("edge-export-label");
+    const edgeExportPreview = document.getElementById("edge-export-preview");
+    const edgeExportCopy = document.getElementById("edge-export-copy");
+    const edgeExportDownload = document.getElementById("edge-export-download");
+    const edgeExportStatus = document.getElementById("edge-export-status");
     const announcer = document.getElementById("status-announcer");
     const characterCount = document.getElementById("character-count");
     const detector = window.CallGuardDetector;
     const scenarios = window.CallGuardScenarios;
     const i18n = window.CallGuardI18n;
 
-    if (!input || !analyzeButton || !clearButton || !microphoneButton || !speechGuidanceButton || !speechStopButton || !fileInput || !uploadStatus || !audioPreviewContainer || !languageSelect || !channelSelect || !voiceStatus || !presetList || !resultPanel || !resultIcon || !resultBadge || !verdict || !explanation || !matchesList || !actionsList || !copySummaryButton || !copyStatus || !copyFallback || !announcer || !characterCount || !detector || typeof detector.analyze !== "function" || !i18n || typeof i18n.get !== "function") return;
+    if (!input || !analyzeButton || !clearButton || !microphoneButton || !speechGuidanceButton || !speechStopButton || !fileInput || !uploadStatus || !audioPreviewContainer || !languageSelect || !channelSelect || !voiceStatus || !presetList || !resultPanel || !resultIcon || !resultBadge || !verdict || !explanation || !matchesList || !actionsList || !copySummaryButton || !copyStatus || !copyFallback || !edgeExportOpen || !edgeExportContent || !edgeExportLabel || !edgeExportPreview || !edgeExportCopy || !edgeExportDownload || !edgeExportStatus || !announcer || !characterCount || !detector || typeof detector.analyze !== "function" || !i18n || typeof i18n.get !== "function") return;
     if (document.documentElement.dataset.callGuardReady === "true") return;
     document.documentElement.dataset.callGuardReady = "true";
 
@@ -69,6 +76,7 @@
     let messages = i18n.get(languageSelect.value || i18n.defaultLocale);
     const defaultMessages = i18n.get(i18n.defaultLocale);
     let latestResult = null;
+    let latestAnalyzedText = "";
     let uploadRequestId = 0;
     let settingUploadedText = false;
     let tesseractLoadPromise = null;
@@ -609,6 +617,13 @@
       copyStatus.hidden = true;
       copyFallback.value = "";
       copyFallback.hidden = true;
+      edgeExportOpen.setAttribute("aria-expanded", "false");
+      edgeExportContent.hidden = true;
+      edgeExportLabel.value = "";
+      edgeExportPreview.textContent = "";
+      edgeExportStatus.textContent = "";
+      edgeExportStatus.hidden = true;
+      latestAnalyzedText = "";
       copyRequestId += 1;
       if (stopBeforeAct) stopBeforeAct.hidden = true;
       copySummaryButton.hidden = true;
@@ -632,6 +647,7 @@
 
       // Every evaluation replaces all result content before adding the new result.
       resetResultContent();
+      latestAnalyzedText = input.value;
       resultPanel.dataset.level = presentation.level;
       if (stopBeforeAct) stopBeforeAct.hidden = !showInterruption;
       copySummaryButton.hidden = !showInterruption;
@@ -748,6 +764,104 @@
         ? "Safe summary copied. Verify any request independently before acting."
         : "Copy did not work. Select the summary below and copy it.";
       copyStatus.hidden = false;
+    }
+
+    function sanitizeForExport(value) {
+      let text = safeText(value).slice(0, maxInputLength);
+      text = text.replace(/upi:\/\/pay\?[^\s<>"'`]{1,1200}/giu, "[REDACTED_PAYMENT_URI]");
+      text = text.replace(/(?:https?:\/\/|www\.)[^\s<>"'`]{1,2048}/giu, "[REDACTED_URL]");
+      text = text.replace(/\b[A-Z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Z0-9.-]{1,253}\.[A-Z]{2,63}\b/giu, "[REDACTED_EMAIL]");
+      text = text.replace(/(?<![\p{L}\p{N}])\+?\d[\d\s().-]{5,}\d(?![\p{L}\p{N}])/gu, function (candidate) {
+        return (candidate.match(/\d/g) || []).length >= 7 ? "[REDACTED_PHONE]" : candidate;
+      });
+      text = text.replace(/\b(?:aadhaar|ssn|account|acct|card|passport|license|licence|customer|policy|employee|tax|reference|ref|transaction|utr|order|tracking|member|client)\b(?:\s+(?:no\.?|number|id))?\s*[:#-]?\s*([A-Z0-9][A-Z0-9-]{3,31})/giu, function (whole, identifier) {
+        return /\d/.test(identifier) ? whole.replace(identifier, "[REDACTED_ID]") : whole;
+      });
+      text = text.replace(/\b(?:access[_ -]?token|auth[_ -]?token|session[_ -]?id|verification[_ -]?code|otp|one[ -]?time[ -]?code|pin|cvv)\s*(?:=|:|#)\s*[A-Z0-9._~-]{3,128}/giu, "[REDACTED_TOKEN]");
+      text = text.replace(/(?<![\p{L}\p{N}])\d(?:[\d -]{2,30}\d)?(?![\p{L}\p{N}])/gu, function (candidate) {
+        const count = (candidate.match(/\d/g) || []).length;
+        return count >= 4 && count <= 16 ? "[REDACTED_NUMBER]" : candidate;
+      });
+      return text;
+    }
+
+    function buildSanitizedExport() {
+      if (!latestResult || latestAnalyzedText !== input.value) {
+        edgeExportStatus.textContent = "Run the check again to export the current message and result together.";
+        edgeExportStatus.hidden = false;
+        return null;
+      }
+      const exportData = {
+        sanitizedText: sanitizeForExport(input.value),
+        channel: safeText(channelSelect.value, "auto"),
+        language: safeText(languageSelect.value, i18n.defaultLocale),
+        predictedTier: safeText(latestResult.tier, "Caution")
+      };
+      if (edgeExportLabel.value) exportData.userLabel = edgeExportLabel.value;
+      return exportData;
+    }
+
+    function updateSanitizedPreview() {
+      const sanitized = sanitizeForExport(input.value);
+      edgeExportPreview.textContent = sanitized || "[No message text to preview]";
+      edgeExportStatus.textContent = "Review this redacted preview before exporting. It stays on this device unless you choose to copy or save the JSON.";
+      edgeExportStatus.hidden = false;
+    }
+
+    async function copySanitizedExport() {
+      const exportData = buildSanitizedExport();
+      if (!exportData) return;
+      const json = JSON.stringify(exportData, null, 2);
+      let copied = false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(json);
+          copied = true;
+        }
+      } catch (_error) {
+        // Use the same local selection fallback as the family summary.
+      }
+      if (!copied && document.body && typeof document.execCommand === "function") {
+        const temporaryInput = document.createElement("textarea");
+        temporaryInput.value = json;
+        temporaryInput.setAttribute("readonly", "");
+        temporaryInput.setAttribute("aria-hidden", "true");
+        temporaryInput.style.position = "fixed";
+        temporaryInput.style.opacity = "0";
+        document.body.appendChild(temporaryInput);
+        try {
+          temporaryInput.select();
+          copied = document.execCommand("copy");
+        } catch (_error) {
+          copied = false;
+        }
+        temporaryInput.remove();
+      }
+      edgeExportStatus.textContent = copied
+        ? "Sanitized JSON copied. Review the preview before sharing it."
+        : "Copy was unavailable. You can download the JSON locally instead.";
+      edgeExportStatus.hidden = false;
+    }
+
+    function downloadSanitizedExport() {
+      const exportData = buildSanitizedExport();
+      if (!exportData || typeof Blob !== "function" || !window.URL || typeof window.URL.createObjectURL !== "function") {
+        edgeExportStatus.textContent = "Local download is unavailable in this browser.";
+        edgeExportStatus.hidden = false;
+        return;
+      }
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json;charset=utf-8" });
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = "callguard-sanitized-edge-case.json";
+      link.setAttribute("aria-hidden", "true");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(function () { window.URL.revokeObjectURL(objectUrl); }, 0);
+      edgeExportStatus.textContent = "Sanitized JSON downloaded to this device.";
+      edgeExportStatus.hidden = false;
     }
 
     /** @returns {void} Analyzes the current bounded textarea value locally. */
@@ -869,6 +983,18 @@
     analyzeButton.addEventListener("click", analyzeFromControl);
     clearButton.addEventListener("click", clearAll);
     copySummaryButton.addEventListener("click", copySafeSummary);
+    edgeExportOpen.addEventListener("click", function () {
+      const opening = edgeExportContent.hidden;
+      edgeExportContent.hidden = !opening;
+      edgeExportOpen.setAttribute("aria-expanded", opening ? "true" : "false");
+      if (opening) updateSanitizedPreview();
+      else {
+        edgeExportStatus.textContent = "";
+        edgeExportStatus.hidden = true;
+      }
+    });
+    edgeExportCopy.addEventListener("click", copySanitizedExport);
+    edgeExportDownload.addEventListener("click", downloadSanitizedExport);
     if (regionSelect) regionSelect.addEventListener("change", renderRegionHelp);
     updateMicrophoneButton(false, false);
     speechGuidanceButton.disabled = !speechAvailable;
