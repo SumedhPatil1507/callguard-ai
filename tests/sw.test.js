@@ -24,7 +24,7 @@ function createWorker(fetchImplementation, cacheUnavailable) {
       openedCaches.push(arguments[0]);
       return cache;
     },
-    keys: async function () { return ["callguard-shell-v3", "callguard-shell-v6", "callguard-v0.9.0", "callguard-v1.0.0", "unrelated-cache"]; },
+    keys: async function () { return ["callguard-shell-v3", "callguard-shell-v6", "callguard-v0.9.0", "callguard-v1.0.0", "callguard-v1.0.1", "unrelated-cache"]; },
     delete: async function (name) { deletedCaches.push(name); return name.indexOf("callguard-") === 0; }
   };
   const self = {
@@ -68,14 +68,14 @@ test("service worker precaches only the local app shell and refreshes assets bef
   let installPromise;
   worker.handlers.install({ waitUntil: function (promise) { installPromise = promise; } });
   await installPromise;
-  assert.equal(worker.openedCaches[0], "callguard-v1.0.0", "the app shell should use its semantic release cache name");
+  assert.equal(worker.openedCaches[0], "callguard-v1.0.1", "the app shell should use its semantic release cache name");
   assert.equal(worker.precachedFiles.map(function (request) { return new URL(request.url).pathname; }).join(","), ["/", "/index.html", "/manifest.json", "/css/style.css", "/icons/callguard-192.png", "/icons/callguard-512.png", "/js/scenarios.js", "/js/link-inspector.js", "/js/detector.js", "/js/i18n.js", "/js/ui.js"].join(","));
   assert.ok(worker.precachedFiles.every(function (request) { return request.cache === "reload"; }), "install should bypass HTTP cache for every shell asset");
 
   let activationPromise;
   worker.handlers.activate({ waitUntil: function (promise) { activationPromise = promise; } });
   await activationPromise;
-  assert.deepEqual(worker.deletedCaches, ["callguard-shell-v3", "callguard-shell-v6", "callguard-v0.9.0"]);
+  assert.deepEqual(worker.deletedCaches, ["callguard-shell-v3", "callguard-shell-v6", "callguard-v0.9.0", "callguard-v1.0.0"]);
   assert.equal(worker.claimCount, 1, "the activated worker should claim existing clients once");
 
   let responsePromise;
