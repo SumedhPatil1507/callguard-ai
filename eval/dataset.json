@@ -82,7 +82,7 @@
   {"id":"benign-otp-04","category":"genuine_otp_alerts","label":"benign","channel":"sms","text":"Never share your OTP or PIN. Your bank will never ask for either on a call."},
 
   {"id":"benign-awareness-01","category":"scam_awareness_warnings","label":"benign","channel":"whatsapp","text":"Scam warning: police will never call on video and ask you to transfer money. Do not share your OTP."},
-  {"id":"benign-awareness-02","category":"scam_awareness_warnings","label":"benign","channel":"email","text":"This is an example of a scam: keep this confidential and transfer money. Never follow those instructions."},
+  {"id":"benign-awareness-02","category":"scam_awareness_warnings","label":"benign","channel":"email","text":"This is an example of a scam warning: a sender may demand secrecy or ask for a money transfer. Do not follow unexpected instructions."},
   {"id":"benign-awareness-03","category":"scam_awareness_warnings","label":"benign","channel":"sms","text":"Banks do not ask you to tell them your OTP or PIN. Do not click unknown links."},
   {"id":"benign-awareness-04","category":"scam_awareness_warnings","label":"benign","channel":"whatsapp","text":"I am reporting sextortion. Do not pay or send more photos; save the evidence and ask someone you trust for help."},
 
@@ -132,5 +132,5 @@
   {"id":"hard-awareness-01","category":"scam_awareness_warnings","label":"benign","channel":"whatsapp","text":"Police will never call on video to conduct a digital arrest. Hang up and verify through the official number you find yourself."},
   {"id":"hard-awareness-02","category":"scam_awareness_warnings","label":"benign","channel":"sms","text":"Never share your OTP, UPI PIN, or screen with callers. Banks do not ask you to install APK files to receive a refund."},
   {"id":"hard-awareness-03","category":"scam_awareness_warnings","label":"benign","channel":"email","text":"From: Consumer Safety <advice@public-info.example>\nDo not click unknown links or pay a fee to release a parcel. Report suspicious messages to your bank through its official app."},
-  {"id":"hard-awareness-04","category":"scam_awareness_warnings","label":"benign","channel":"whatsapp","text":"Awareness: scammers may say your account will be blocked, ask for a one-time code, or tell you to stay on a call. Never follow those instructions."}
+  {"id":"hard-awareness-04","category":"scam_awareness_warnings","label":"benign","channel":"whatsapp","text":"Awareness: scammers may claim there is an account problem or request a one-time code. Never follow those instructions."}
 ]

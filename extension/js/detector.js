@@ -29,7 +29,7 @@
   /**
    * @typedef {Object} DetectorResult
    * @property {number} score Integer risk score from 0 to 100.
-   * @property {string} tier One of EMPTY, Likely Safe, Caution, High Risk, or Scam Likely.
+   * @property {string} tier One of EMPTY, No known signs found, Caution, High Risk, or Scam Likely.
    * @property {string} label Human-readable verdict.
    * @property {string} summary Plain-English summary of the result.
    * @property {DetectorMatch[]} matches Detected tactics in stable rule order.
@@ -38,13 +38,13 @@
    */
 
   const MAX_INPUT_LENGTH = 8000;
-  const RULES_VERSION = "stage-05.2";
+  const RULES_VERSION = "stage-05.3";
   const CHANNELS = Object.freeze(["auto", "call", "whatsapp", "sms", "email"]);
   const TIERS = Object.freeze([
     { min: 71, name: "Scam Likely" },
     { min: 41, name: "High Risk" },
     { min: 21, name: "Caution" },
-    { min: 0, name: "Likely Safe" }
+    { min: 0, name: "No known signs found" }
   ]);
 
   // One contribution per category keeps repetition and overlapping phrasing
@@ -150,7 +150,22 @@
       fuzzyWords: []
     })
   ]);
-  const RULE_SET = Object.freeze(RULES.concat(HINDI_RULES));
+  const seenRulePhrases = new Set();
+  RULES.forEach(function (rule) {
+    rule.exact.concat(rule.variants).forEach(function (phrase) { seenRulePhrases.add(phrase.toLowerCase().replace(/\s+/g, " ").trim()); });
+  });
+  const DEDUPED_HINDI_RULES = HINDI_RULES.map(function (rule) {
+    const uniquePhrases = function (phrases) {
+      return phrases.filter(function (phrase) {
+        const key = phrase.toLowerCase().replace(/\s+/g, " ").trim();
+        if (seenRulePhrases.has(key)) return false;
+        seenRulePhrases.add(key);
+        return true;
+      });
+    };
+    return Object.freeze(Object.assign({}, rule, { exact: uniquePhrases(rule.exact), variants: uniquePhrases(rule.variants) }));
+  });
+  const RULE_SET = Object.freeze(RULES.concat(DEDUPED_HINDI_RULES));
 
   const CHANNEL_RULES = Object.freeze([
     Object.freeze({
@@ -179,7 +194,8 @@
       reason: "A code such as *401# can redirect calls and expose account recovery or verification calls.",
       recommendedAction: "Do not dial the code. Contact your mobile operator through its official app or support number.",
       detect: function (raw, normalized) {
-        if (/(?:never|don't|do not|avoid) (?:dial|type|enter|use)\b/.test(normalized)) return "";
+        if (/(?:never|don't|do not|avoid) (?:dial|type|enter|use)\b/.test(normalized)
+          && !PRESSURE_PATTERN.test(normalized) && !THREAT_PATTERN.test(normalized)) return "";
         const code = /\*\s*401(?:\s*\*\s*\d+)?\s*#/i.exec(raw);
         if (code) return code[0].replace(/\s+/g, "");
         return /\b(?:dial|type|enter) (?:star )?401 (?:hash|number sign)\b/.test(normalized) ? "star 401 hash" : "";
@@ -293,7 +309,8 @@
       recommendedAction: "Do not pay or send more images. Save the messages if safe, block/report the sender, and seek help from someone you trust.",
       detect: function (_raw, normalized) {
         const media = /\b(?:photos?|pictures?|images?|video|recording)\b/.test(normalized);
-        const exposure = /\b(?:leak|publish|post|share|send|show|expose|viral)\b/.test(normalized);
+        const exposure = /\b(?:leak|publish|post|show|expose|viral)\b/.test(normalized)
+          || /\b(?:share|send)\b.{0,24}\b(?:photos?|pictures?|images?|video|recording)\b/.test(normalized);
         const demand = /\b(?:pay|payment|money|crypto|bitcoin|upi|send more|more photos|more pictures|otherwise|or i will|or else|unless)\b/.test(normalized);
         const explicitBlackmail = /\b(?:blackmail|sextortion)\b/.test(normalized) && (media || demand);
         const threat = media && exposure && demand;
@@ -312,6 +329,7 @@
   const FUZZY_VARIANTS = Object.create(null);
   const FUZZY_CANDIDATES = Object.create(null);
   const PHRASE_PATTERNS = Object.create(null);
+  const FUZZY_SAFE_WORDS = new Set(["polite", "change", "custom", "remove"]);
   const LETTERS = "abcdefghijklmnopqrstuvwxyz";
 
   function compilePhrasePattern(phrases) {
@@ -422,12 +440,15 @@
   }
 
   function isEducationalClause(clause) {
-    return /\b(?:this|that|it) (?:is|looks like|sounds like) (?:a )?(?:scam|fraud|warning)\b/.test(clause)
+    const educational = /\b(?:this|that|it) (?:is|looks like|sounds like) (?:a )?(?:scam|fraud|warning)\b/.test(clause)
       || /\b(?:example|sample) (?:of|message for) (?:a )?(?:scam|fraud)\b/.test(clause)
-      || /\b(?:how to spot|how to recognize|beware of|scam alert|fraud alert|warning about|scam warning)\b/.test(clause)
+      || /\b(?:how to spot|how to recognize|warning about)\b/.test(clause)
       || /\bscammers? (?:(?:may|might|often|sometimes) )?(?:say|ask|claim|request|tell|use)\b/.test(clause)
       || /\b(?:reporting|describing|discussing) (?:a )?(?:scam|fraud|sextortion|blackmail)\b/.test(clause)
       || /\b(?:what is|how does|is this) (?:a )?(?:digital arrest|otp|upi|bank kyc|scam|fraud|sextortion|blackmail)\b/.test(clause);
+    // Educational context is a passive explanation only. Any active demand or
+    // pressure in the same clause remains eligible for scoring.
+    return educational && !ACTION_DEMAND_PATTERN.test(clause) && !PRESSURE_PATTERN.test(clause) && !THREAT_PATTERN.test(clause);
   }
 
   function isProtectiveContext(text, position, rule) {
@@ -439,18 +460,16 @@
     if (isEducationalClause(clause)) return true;
     if (rule.category === "payment_or_access" && /\bdelivery\s*\|?\s*otp\b/.test(text)
       && /\bonly when\b[^|]{0,80}\b(?:at your door|at the door|with the parcel)\b/.test(text)) return true;
-    if (clauseInfo.start > 0) {
-      const previousEnd = clauseInfo.start - 1;
-      const previousStart = text.lastIndexOf("|", previousEnd - 1) + 1;
-      if (isEducationalClause(text.slice(previousStart, previousEnd).trim())) return true;
-    }
 
     if (rule.category === "payment_or_access") {
+      if (SAFE_APP_ENTRY_PATTERN.test(clause)) return true;
       if (/\bdelivery\s*\|?\s*otp\b/.test(clause) && /\bonly when\b[^|]{0,80}\b(?:at your door|at the door|with the parcel)\b/.test(clause)) return true;
       if (/\bpassword (?:expires|expiration|reset)\b/.test(clause) && /\b(?:never ask|do not ask|don't ask)\b[^|]{0,50}\bpassword\b/.test(text)) return true;
       if (/\b(?:never|don't|dont|do not|shouldn't|should not) (?:ever )?(?:share|give|reveal|send|provide|enter|install|transfer|pay|click)(?: [\p{L}\p{N}'_-]+){0,5}(?: |$)/u.test(before)) return true;
       if (/\b(?:will|would|should|does) (?:never|not) (?:ask|request|need|require)(?: [\p{L}\p{N}'_-]+){0,5}(?: |$)/u.test(before)) return true;
       if (/\b(?:banks?|police|officials?|government|real support teams?) (?:do not|don't|dont|never|won't) (?:ask|request|need|require)(?: [\p{L}\p{N}'_-]+){0,6}\b/.test(clause)) return true;
+      if (/\b(?:police|banks?|officials?|government)\b[^|]{0,70}\b(?:will never|would never|do not|don't|dont|won't)\b[^|]{0,70}\b(?:call|ask|request)\b[^|]{0,35}\b(?:transfer|pay|payment|money)\b/.test(clause)
+        && !DIRECT_COMMAND_PATTERN.test(clause) && !PRESSURE_PATTERN.test(clause)) return true;
     }
     if (rule.category === "authority" && (/\b(?:will|would|does|do) (?:never|not) (?:ask|call|contact|arrest|demand)(?: [\p{L}\p{N}'_-]+){0,5}(?: |$)/u.test(clause) || /\b(?:won't|wouldn't|doesn't|don't) (?:ask|call|contact|arrest|demand)(?: [\p{L}\p{N}'_-]+){0,5}(?: |$)/u.test(clause))) return true;
     if (rule.category === "authority" && (/\bno (?:customs|delivery|release) fee\b/.test(clause) || /\b(?:lost access to my phone|my phone was stolen)\b/.test(clause) && !/\b(?:accident|arrest|transfer|send money|upi|otp|urgent|stay on the line|do not call|don't call)\b/.test(text))) return true;
@@ -485,11 +504,45 @@
     for (let index = 0; index < tokens.length; index += 1) {
       const tokenMatch = tokens[index];
       const token = tokenMatch[0];
-      if (token.length < 5 || !variants[token] || token === "policy") continue;
+      if (token.length < 5 || token.length > 32 || FUZZY_SAFE_WORDS.has(token) || !variants[token] || token === "policy") continue;
+      const sourceWords = rule.fuzzyWords.filter(function (word) {
+        return Math.abs(word.length - token.length) <= 1 && isOneEditApart(word, token);
+      });
+      if (!sourceWords.length) continue;
       if (isProtectiveContext(text, tokenMatch.index, rule)) continue;
       return { phrase: token, position: tokenMatch.index, confidence: 0.6 };
     }
     return null;
+  }
+
+  function isOneEditApart(left, right) {
+    if (left === right) return false;
+    if (Math.abs(left.length - right.length) > 1) return false;
+    if (left.length === right.length) {
+      const mismatches = [];
+      for (let index = 0; index < left.length; index += 1) {
+        if (left.charAt(index) !== right.charAt(index)) mismatches.push(index);
+      }
+      if (mismatches.length === 2 && mismatches[1] === mismatches[0] + 1
+        && left.charAt(mismatches[0]) === right.charAt(mismatches[1])
+        && left.charAt(mismatches[1]) === right.charAt(mismatches[0])) return true;
+    }
+    let leftIndex = 0;
+    let rightIndex = 0;
+    let edits = 0;
+    while (leftIndex < left.length && rightIndex < right.length) {
+      if (left.charAt(leftIndex) === right.charAt(rightIndex)) {
+        leftIndex += 1;
+        rightIndex += 1;
+      } else {
+        edits += 1;
+        if (edits > 1) return false;
+        if (left.length >= right.length) leftIndex += 1;
+        if (right.length >= left.length) rightIndex += 1;
+      }
+    }
+    if (leftIndex < left.length || rightIndex < right.length) edits += 1;
+    return edits === 1;
   }
 
   function normalizeChannel(channel) {
@@ -505,6 +558,7 @@
   const PRESSURE_PATTERN = /\b(?:urgent|immediately|right away|act now|within\s+(?:\w+\s+){0,2}(?:minutes?|hours?|days?)|before\s+(?:they|the|your)|unless you|or else|otherwise|(?:account|access) (?:is )?(?:arrested|blocked|frozen|closed|deleted|suspended)|will be (?:arrested|blocked|frozen|closed|deleted|suspended)|final warning|last chance|must|have to|required to)\b/u;
   const THREAT_PATTERN = /\b(?:arrest|prosecute|freeze|block|close|delete|seize|report you|send (?:the )?police|warrant|penalty|legal action|leak|publish|expose)\b/u;
   const DEFENSIVE_PATTERN = /\b(?:never|don't|dont|do not|avoid|shouldn't|should not|must not|never ever)\b/u;
+  const SAFE_APP_ENTRY_PATTERN = /\b(?:enter|type) (?:it|the code|your code) only in the app you opened\b/u;
   const DIRECT_COMMAND_PATTERN = /(?:^|\b(?:and|then|please|you must|you need to|you have to|you should|i need you to|(?:the )?(?:bank|caller|officer|support) needs you to|must|have to|caller says|caller instructs|unless you|or you)\s+)(?:share|send|give|read|read out|tell|reveal|provide|enter|type|transfer|move|pay|approve|accept|install|download|open|click|tap|scan|connect|grant|keep|stay|remain|do not tell|don't tell|dont tell|do not call|don't call|dont call)\b/u;
 
   function getIntentSignals(normalized) {
@@ -522,9 +576,11 @@
       const educationalClause = isEducationalClause(clause);
       const action = ACTION_DEMAND_PATTERN.test(clause);
       const defensiveAction = DEFENSIVE_PATTERN.test(clause) && HIGH_RISK_ACTION_PATTERN.test(clause)
+        && !PRESSURE_PATTERN.test(clause) && !THREAT_PATTERN.test(clause)
         && !/\b(?:do not tell|don't tell|dont tell|do not call|don't call|dont call|stay|remain|keep)\b/.test(clause);
       const defensiveAuthority = /\b(?:police|bank|officials?|government|real support teams?)\b.{0,35}\b(?:will never|would never|do not|don't|dont|won't|wouldn't)\b.{0,25}\b(?:call|ask|contact|demand|arrest)\b/u.test(clause);
-      const defensiveClause = defensiveAction || defensiveAuthority;
+      const defensiveClause = (defensiveAction || defensiveAuthority || SAFE_APP_ENTRY_PATTERN.test(clause))
+        && !PRESSURE_PATTERN.test(clause) && !THREAT_PATTERN.test(clause);
       educational = educational || educationalClause;
       protective = protective || defensiveClause;
       const highRiskAction = HIGH_RISK_ACTION_PATTERN.test(clause);
@@ -538,7 +594,8 @@
       highRiskActionDemand = highRiskActionDemand || (highRiskAction && directCommand && !defensiveClause && !educationalClause);
       coercivePressure = coercivePressure || (pressure && !defensiveClause && !educationalClause);
       authorityOrThreat = authorityOrThreat || (authorityThreat && !defensiveClause && !educationalClause);
-      passiveMention = passiveMention || (/\b(?:otp|password|pin|payment|money|transfer|link|screen|install|share|police|bank)\b/.test(clause) && !directCommand);
+      passiveMention = passiveMention || (/\b(?:otp|password|pin|payment|money|transfer|link|screen|install|share|police|bank)\b/.test(clause)
+        && !action && !directCommand && !highRiskAction);
     });
 
     return {
@@ -551,6 +608,68 @@
       coercivePressure: coercivePressure,
       authorityOrThreat: authorityOrThreat
     };
+  }
+
+  function isSafeOtpNotice(normalized) {
+    const hasCodeNotice = /\b(?:otp|one time (?:code|password)|verification code|security code)\b/.test(normalized);
+    const hasClearNoShare = /\b(?:do not|don't|dont|never|must not|should not) share\b/.test(normalized);
+    const hasCaptureRequest = /\b(?:send|share|read(?: out)?|tell|provide|give|reply with|enter|type|confirm|verify)\b(?:\s+[\p{L}\p{N}'_-]+){0,6}\s+\b(?:otp|one time (?:code|password)|verification code|security code|digits?)\b/u.test(normalized);
+    return hasCodeNotice && hasClearNoShare && !hasCaptureRequest && !PRESSURE_PATTERN.test(normalized) && !THREAT_PATTERN.test(normalized);
+  }
+
+  function semanticHookMatches(normalized, hasExtractedUrl) {
+    const found = [];
+    const clauses = normalized.split("|").map(function (clause) { return clause.trim(); }).filter(Boolean);
+    const semanticUnits = clauses.slice();
+    for (let index = 0; index < clauses.length - 1; index += 1) {
+      semanticUnits.push(clauses[index] + " " + clauses[index + 1]);
+    }
+    semanticUnits.forEach(function (clause) {
+      const defensiveOnly = DEFENSIVE_PATTERN.test(clause) && !PRESSURE_PATTERN.test(clause) && !THREAT_PATTERN.test(clause)
+        && !/\b(?:do not tell|don't tell|dont tell|do not call|don't call|dont call|stay|remain|keep)\b/.test(clause);
+      const educationalOnly = isEducationalClause(clause);
+      if (defensiveOnly || educationalOnly) return;
+
+      const remoteBrand = /\b(?:anydesk|teamviewer|quick ?support|remote ?desktop|remote ?access)\b/.test(clause);
+      const remoteAppRequest = /\b(?:install|download|run|open|approve|enable)\b(?:\s+[\p{L}\p{N}'_-]+){0,5}\s+\b(?:support|remote|control|accessibility|technician|helper)\b(?:\s+[\p{L}\p{N}'_-]+){0,3}\s+\b(?:app|tool|package|software|permission|access)\b/u.test(clause);
+      const screenControlRequest = /\b(?:share|show|give|grant|allow|enable|let)\b(?:\s+[\p{L}\p{N}'_-]+){0,5}\s+\b(?:your )?screen\b/.test(clause)
+        || /\b(?:let me|allow me to|give me)\b(?:\s+[\p{L}\p{N}'_-]+){0,5}\s+\b(?:control|access)\b(?:\s+[\p{L}\p{N}'_-]+){0,3}\s+\b(?:screen|device|phone|computer)\b/.test(clause);
+      const callbackPressure = /\b(?:call|dial|phone)\b(?:\s+[\p{L}\p{N}'_-]+){0,5}\s+\b(?:our |the )?(?:support|help ?desk|service)\b(?:\s+[\p{L}\p{N}'_-]+){0,3}\s+\b(?:desk|number|line|team)\b/.test(clause)
+        && /\b(?:urgent|immediately|right away|now|before (?:the|your) (?:device|account|session))\b/.test(clause);
+      const deviceScare = /\b(?:device|phone|computer|system|screen|account)\b.{0,45}\b(?:locked|frozen|infected|compromised|virus|malware|blocked)\b/.test(clause)
+        && (/\b(?:urgent|immediately|right away|now|within\s+\w+\s+minutes?)\b/.test(clause)
+          || /\b(?:install|download|call|dial|share|allow|grant|pay|buy)\b/.test(clause));
+      const parcelAddressLink = hasExtractedUrl
+        && /\b(?:parcel|shipment|package|delivery|courier)\b.{0,70}\b(?:held|undeliverable|delivery failed|address issue|awaiting address)\b/.test(clause)
+        && /\b(?:update|confirm|verify|correct|submit)\b.{0,45}\b(?:address|delivery details|drop off)\b/.test(clause);
+      if ((remoteBrand || remoteAppRequest || screenControlRequest || callbackPressure || deviceScare || parcelAddressLink)
+        && !/\b(?:official app store|app store update|routine (?:it|software) update|scheduled maintenance)\b/.test(clause)) {
+        found.push({
+          category: "remote_access_or_link",
+          label: parcelAddressLink ? "Delivery address link request" : "Remote support or device-control pressure",
+          matchedText: clause.slice(0, 180),
+          reason: parcelAddressLink
+            ? "A link asking for an address update after a parcel hold can collect personal or payment details."
+            : "Unexpected remote-control tools, screen access, support callbacks, and device-lock warnings can lead to account or device takeover."
+        });
+      }
+
+      const paymentDestination = /\b(?:bank details?|account number|account details?|routing details?|iban|swift code|upi id|beneficiary|payment destination|deposit account|new account|updated account)\b/.test(clause);
+      const changeCue = /\b(?:new|updated|changed|revised|replacement|alternate|different|swap|swaps|swapped|switch|replace|update|change)\b/.test(clause);
+      const paymentAction = /\b(?:pay|send|transfer|wire|remit|settle|swap|replace|update|change|switch)\b/.test(clause);
+      const businessContext = /\b(?:vendor|supplier|invoice|payroll|finance|beneficiary|remittance|accounts payable|routing|iban|upi|bank details?|account)\b/.test(clause);
+      const noChangeConfirmation = /\bno (?:bank|payment|account) details? (?:have )?(?:changed|updated)\b/.test(clause);
+      const paymentSwap = paymentDestination && changeCue && paymentAction && businessContext && !noChangeConfirmation;
+      if (paymentSwap) {
+        found.push({
+          category: "payment_or_access",
+          label: "Changed business payment destination",
+          matchedText: clause.slice(0, 180),
+          reason: "A request to use changed bank, beneficiary, routing, IBAN, or UPI details can redirect a legitimate payment."
+        });
+      }
+    });
+    return found;
   }
 
   const DIMENSION_DETAILS = Object.freeze({
@@ -575,7 +694,7 @@
     });
     if (intent.authorityOrThreat) matched.authority_or_threat = true;
     if (intent.coercivePressure) matched.coercive_urgency = true;
-    if (intent.highRiskActionDemand && !intent.protective && !intent.educational) matched.credential_or_payment_demand = true;
+    if (intent.highRiskActionDemand) matched.credential_or_payment_demand = true;
     const dimensions = Object.keys(DIMENSION_DETAILS).filter(function (id) { return matched[id]; }).map(function (id) {
       const passiveOnly = intent.passiveMention && !intent.imperativeDemand && !intent.secondPersonDemand;
       const reason = passiveOnly && id === "credential_or_payment_demand"
@@ -590,10 +709,9 @@
     return { dimensions: dimensions, intent: intent, reasons: reasons, combinationBonus: combinationBonus };
   }
 
-  function findChannelMatch(rule, rawText, normalized, channel) {
+  function findChannelMatch(rule, rawText, normalized, channel, intent) {
     if (channel !== "auto" && rule.channels.indexOf(channel) === -1) return null;
-    if (/^(?:scam warning|fraud alert|never|don't|dont|do not|avoid|beware)\b/.test(normalized)) return null;
-    if (rule.category === "sexual_coercion" && normalized.split("|").some(isEducationalClause)) return null;
+    if (rule.category === "sexual_coercion" && intent.educational && !intent.coercivePressure && !intent.highRiskActionDemand) return null;
     const phrase = rule.detect(rawText, normalized);
     if (!phrase) return null;
     return { phrase: phrase, confidence: 1 };
@@ -651,7 +769,7 @@
     for (let index = 0; index < TIERS.length; index += 1) {
       if (score >= TIERS[index].min) return TIERS[index].name;
     }
-    return "Likely Safe";
+    return "No known signs found";
   }
 
   /**
@@ -702,7 +820,11 @@
       if (selected) {
         const passiveActionMention = intent.passiveMention && !intent.imperativeDemand && !intent.secondPersonDemand
           && (rule.category === "payment_or_access" || rule.category === "remote_access_or_link");
-        const contribution = Math.round(rule.weight * selected.confidence * (passiveActionMention ? 0.25 : 1));
+        const safeOtpNotice = rule.category === "payment_or_access" && isSafeOtpNotice(normalized);
+        if (safeOtpNotice) continue;
+        const passiveCredentialMention = rule.category === "payment_or_access"
+          && !intent.highRiskActionDemand && !intent.imperativeDemand && !intent.coercivePressure && !intent.authorityOrThreat;
+        const contribution = Math.round(rule.weight * selected.confidence * (passiveCredentialMention ? 0.2 : passiveActionMention ? 0.25 : 1));
         score += contribution;
         matches.push({
           category: rule.category,
@@ -718,9 +840,29 @@
       }
     }
 
+    semanticHookMatches(normalized, linkAnalysis.urls.length > 0).forEach(function (hook) {
+      const alreadyCovered = matches.some(function (match) { return match.category === hook.category; });
+      if (alreadyCovered) return;
+      const contribution = hook.category === "payment_or_access" ? 30 : 28;
+      score += contribution;
+      matches.push({
+        category: hook.category,
+        tactic: hook.label,
+        label: hook.label,
+        matchedText: hook.matchedText,
+        confidence: 1,
+        contribution: contribution,
+        reason: hook.reason,
+        whyItMatters: hook.reason,
+        recommendedAction: hook.category === "remote_access_or_link"
+          ? "Do not install software or grant screen/device access from an unexpected caller. Contact the organization through a trusted number."
+          : "Verify any changed payment destination with the supplier using previously saved contact details before paying."
+      });
+    });
+
     for (let ruleIndex = 0; ruleIndex < CHANNEL_RULES.length; ruleIndex += 1) {
       const rule = CHANNEL_RULES[ruleIndex];
-      const selected = findChannelMatch(rule, boundedInput, normalized, channel);
+      const selected = findChannelMatch(rule, boundedInput, normalized, channel, intent);
       if (!selected) continue;
       const contribution = rule.weight;
       score += contribution;
@@ -768,18 +910,34 @@
     // A directly requested credential, payment, device-access, or login action
     // is independently high risk, even when a new pretext uses no legacy nouns.
     // Protective guidance and verified doorstep delivery OTPs are excluded.
-    const directSensitiveAction = /\b(?:share|send|give|read|tell|reveal|provide|enter|type|transfer|move|pay|approve|accept|install|download|open|click|tap|scan|connect|grant|verify|confirm|reply with|use|visit)\b(?:\s+[\p{L}\p{N}'_-]+){0,9}\s+\b(?:otp|one time code|verification code|code|password|pin|cvv|credentials?|card details|account details|bank details|money|funds|payment|amount|balance|wallet|upi|screen|device access|app|apk|link|login|account|identity|parcel|redelivery amount|release fee|customs fee|recording|video|photos?)\b/u.test(normalized)
-      || /\b(?:code bhej do|fee pay karo|payment karo|payment kar do|paise kar do|pin dalo|request approve karo|apk install karo|link kholo|paise bhejo)\b/u.test(normalized);
     const safeDoorstepOtp = /\bdelivery otp\b/.test(normalized) && /\bonly when\b[^|]{0,80}\b(?:at your door|at the door|with the parcel)\b/.test(normalized);
-    const protectiveLanguage = intent.protective || intent.educational || /\b(?:never share|do not share|don't share|banks? will never ask|will never call to ask|only in the app you opened|using the usual date|already on file|no payment is required)\b/.test(normalized);
-    if (directSensitiveAction && !safeDoorstepOtp && !protectiveLanguage) score += 25;
+    const activeSensitiveAction = normalized.split("|").some(function (clause) {
+      const credentialDemand = /\b(?:share|send|give|read(?: out)?|tell|reveal|provide|reply with|enter|type|confirm|verify|submit)\b(?:\s+[\p{L}\p{N}'_-]+){0,6}\s+\b(?:otp|one time code|verification code|security code|six digit code|code|codes|digits?|password|pin|cvv|credentials?|card details?|security digits|login details?|company sign in)\b/u.test(clause);
+      const pressuredAccountAction = /\b(?:verify|confirm|restore|retain|recover|update)\b(?:\s+[\p{L}\p{N}'_-]+){0,5}\s+\b(?:kyc|account|identity|login|profile)\b/u.test(clause)
+        && (PRESSURE_PATTERN.test(clause) || THREAT_PATTERN.test(clause) || /https?:\/\/|\b(?:link|form|page|portal)\b/.test(clause));
+      const riskyPaymentAction = /\b(?:pay|send|transfer|move|wire|remit|approve|accept)\b(?:\s+[\p{L}\p{N}'_-]+){0,7}\s+\b(?:money|funds|payment|amount|balance|wallet|upi|beneficiary|bank details|account number|iban)\b/u.test(clause);
+      const remoteAction = /\b(?:install|download|run|approve|enable|grant|share|show|allow)\b(?:\s+[\p{L}\p{N}'_-]+){0,5}\s+\b(?:anydesk|teamviewer|quick ?support|remote|support|screen|accessibility|control)\b/u.test(clause)
+        && !/\b(?:official app store|app store update|routine (?:it|software) update|scheduled maintenance)\b/.test(clause);
+      const safeRoutinePayment = /\bpay by (?:the )?usual date\b/.test(clause)
+        && /\b(?:bank|payment) details already on file\b/.test(clause);
+      const hasAction = credentialDemand || pressuredAccountAction || riskyPaymentAction || remoteAction;
+      return hasAction && !safeRoutinePayment && !SAFE_APP_ENTRY_PATTERN.test(clause)
+        && !(DEFENSIVE_PATTERN.test(clause) && !PRESSURE_PATTERN.test(clause) && !THREAT_PATTERN.test(clause))
+        && !isEducationalClause(clause);
+    });
+    if (activeSensitiveAction && !safeDoorstepOtp) score += 25;
 
     const coerciveSecrecy = /\b(?:keep (?:this|it) (?:private|confidential|quiet)|do not contact|don't contact|do not tell|don't tell|stay on the call|stay on the line|remain on the call)\b/.test(normalized);
     const authorityPretext = /\b(?:case officer|case support|case coordination|investigation unit|government|police|cyber police|customs|bank|verification desk|account review)\b/.test(normalized);
-    if (coerciveSecrecy && authorityPretext && !protectiveLanguage) score += 25;
+    if (coerciveSecrecy && authorityPretext) score += 25;
 
-    const combinationBonus = intent.coercivePressure && intent.highRiskActionDemand && !intent.protective && !intent.educational ? 45 : 0;
+    const combinationBonus = intent.coercivePressure && intent.highRiskActionDemand ? 45 : 0;
     score += combinationBonus;
+    const meaningfulWords = normalized.match(/[\p{L}\p{M}\p{N}]+/gu) || [];
+    const corroboratingSignals = intent.highRiskActionDemand || intent.imperativeDemand
+      || matches.some(function (match) { return ["secrecy", "remote_access_or_link", "call_forwarding", "call_control", "upi_collect_trap", "unsafe_app_install", "sexual_coercion"].indexOf(match.category) !== -1; })
+      || linkAnalysis.findings.length > 0;
+    if (meaningfulWords.length === 1 && !corroboratingSignals) score = Math.min(score, 20);
     score = Math.max(0, Math.min(100, score));
     const signals = buildSignalBreakdown(matches, intent, combinationBonus);
     signals.linkInspection = linkAnalysis;

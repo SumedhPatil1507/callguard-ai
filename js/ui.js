@@ -8,7 +8,7 @@
   const DEBOUNCE_MS = 350;
   const INTERACTION_LOCK_MS = 220;
   const TIER_PRESENTATION = Object.freeze({
-    "Likely Safe": { level: "low", icon: "✓" },
+    "No known signs found": { level: "low", icon: "✓" },
     "Caution": { level: "medium", icon: "!" },
     "High Risk": { level: "high", icon: "⚠" },
     "Scam Likely": { level: "critical", icon: "⛔" },
@@ -37,6 +37,7 @@
     const resultIcon = document.getElementById("result-icon");
     const resultBadge = document.getElementById("result-badge");
     const verdict = document.getElementById("verdict");
+    const lowRiskNote = document.getElementById("low-risk-note");
     const explanation = document.getElementById("explanation");
     const matchesList = document.getElementById("matches-list");
     const actionsList = document.getElementById("actions-list");
@@ -56,7 +57,7 @@
     const scenarios = window.CallGuardScenarios;
     const i18n = window.CallGuardI18n;
 
-    if (!input || !analyzeButton || !clearButton || !microphoneButton || !speechGuidanceButton || !speechStopButton || !fileInput || !uploadStatus || !audioPreviewContainer || !languageSelect || !channelSelect || !voiceStatus || !presetList || !resultPanel || !resultIcon || !resultBadge || !verdict || !explanation || !matchesList || !actionsList || !copySummaryButton || !copyStatus || !copyFallback || !edgeExportOpen || !edgeExportContent || !edgeExportLabel || !edgeExportPreview || !edgeExportCopy || !edgeExportDownload || !edgeExportStatus || !announcer || !characterCount || !detector || typeof detector.analyze !== "function" || !i18n || typeof i18n.get !== "function") return;
+    if (!input || !analyzeButton || !clearButton || !microphoneButton || !speechGuidanceButton || !speechStopButton || !fileInput || !uploadStatus || !audioPreviewContainer || !languageSelect || !channelSelect || !voiceStatus || !presetList || !resultPanel || !resultIcon || !resultBadge || !verdict || !lowRiskNote || !explanation || !matchesList || !actionsList || !copySummaryButton || !copyStatus || !copyFallback || !edgeExportOpen || !edgeExportContent || !edgeExportLabel || !edgeExportPreview || !edgeExportCopy || !edgeExportDownload || !edgeExportStatus || !announcer || !characterCount || !detector || typeof detector.analyze !== "function" || !i18n || typeof i18n.get !== "function") return;
     if (document.documentElement.dataset.callGuardReady === "true") return;
     document.documentElement.dataset.callGuardReady = "true";
 
@@ -173,6 +174,7 @@
       localizedText("presets-title", labels.presets);
       localizedText("why-title", labels.why);
       localizedText("actions-title", labels.actionsTitle);
+      lowRiskNote.textContent = label("safeVerdictNote", "This check only looks for common pressure tactics—if something feels off, verify independently before acting.");
       localizedText("safety-copy", labels.safety);
       localizedText("voice-help", labels.voiceHelp);
       localizedText("stop-before-act-title", label("stopTitle", "Stop Before You Act"));
@@ -467,7 +469,7 @@
       if (tesseractLoadPromise) return tesseractLoadPromise;
       tesseractLoadPromise = new Promise(function (resolve, reject) {
         const script = document.createElement("script");
-        script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js";
+        script.src = "/vendor/tesseract/tesseract.min.js";
         script.async = true;
         script.onload = function () {
           if (window.Tesseract && typeof window.Tesseract.createWorker === "function") resolve(window.Tesseract);
@@ -555,7 +557,9 @@
         const tesseract = await loadTesseract();
         if (requestId !== uploadRequestId) return;
         worker = await tesseract.createWorker("eng", 1, {
-          workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js",
+          workerPath: "/vendor/tesseract/worker.min.js",
+          corePath: "/vendor/tesseract/core/",
+          langPath: "/vendor/tesseract/lang-data",
           logger: function (progress) {
             if (requestId !== uploadRequestId || !progress || progress.status !== "recognizing text" || !Number.isFinite(progress.progress)) return;
             const percent = Math.max(0, Math.min(100, Math.round(progress.progress * 100)));
@@ -571,7 +575,7 @@
         const qrPayloads = await qrPromise;
         if (requestId !== uploadRequestId) return;
         if (qrPayloads.length) analyzeUploadedText("", requestId, qrPayloads);
-        else setUploadStatus("Text recognition could not read this image. Try a clearer screenshot or type the message instead.");
+        else setUploadStatus("Screenshot text reading is unavailable. Add the local OCR files using docs/LOCAL_OCR.md, or type the message instead.");
       } finally {
         if (worker) {
           if (activeOcrWorker === worker) activeOcrWorker = null;
@@ -655,6 +659,7 @@
       const translatedTier = safeText(messages.tiers[tier], tier);
       resultBadge.textContent = tier === "EMPTY" ? messages.labels.emptyBadge : translatedTier;
       verdict.textContent = tier === "EMPTY" ? messages.labels.emptyVerdict : translatedTier;
+      lowRiskNote.hidden = tier !== "No known signs found";
       if (tier === "EMPTY") {
         explanation.textContent = messages.labels.summaryEmpty;
       } else if (matches.length) {

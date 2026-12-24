@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#f4f7f8">
     <meta name="description" content="Check a suspicious message for common fraud warning signs with CallGuard.">
     <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; base-uri 'self'; form-action 'self'">
     <title>CallGuard - Fraud Shield</title>
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/callguard-192.png">
@@ -40,10 +41,8 @@
             <select id="language-select" aria-labelledby="language-label">
               <option value="en-IN" selected>English (India)</option>
               <option value="hi-IN">हिन्दी</option>
-              <option value="kn-IN">ಕನ್ನಡ</option>
-              <option value="ta-IN">தமிழ்</option>
-              <option value="mr-IN">मराठी</option>
             </select>
+            <p class="field-note" id="language-coverage-note">Scam checks currently support English and Hindi. Kannada, Tamil, and Marathi checks are not available yet.</p>
           </div>
           <div class="selector-field">
             <label id="channel-label" for="channel-select">Channel</label>
@@ -99,6 +98,7 @@
             <span class="tier-badge" id="result-badge"></span>
           </div>
           <h3 id="verdict" aria-live="polite" aria-atomic="true"></h3>
+          <p class="field-note low-risk-note" id="low-risk-note" hidden></p>
 
           <section class="stop-before-act" id="stop-before-act" aria-labelledby="stop-before-act-title" role="alert" hidden>
             <h4 id="stop-before-act-title">Stop Before You Act</h4>

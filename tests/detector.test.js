@@ -102,7 +102,7 @@ test("voice transcripts and typos score while benign call transcripts stay safe"
   assert.ok(hasCategory(result, "payment_or_access"));
 
   const ordinary = detector.analyze("Doctor's office calling with an appointment reminder. Your appointment is in two hours. Call back when you have a moment.", "call");
-  assert.equal(ordinary.tier, "Likely Safe");
+  assert.equal(ordinary.tier, "No known signs found");
 
   const transcriptWithTypos = detector.analyze("Caller: cyber polise from your bank, account urgnt. Read your one time code and install Team Viewer.", "call");
   assert.ok(hasCategory(transcriptWithTypos, "authority"));
@@ -120,16 +120,51 @@ test("benign urgent messages do not become high risk without coercive hooks", fu
     const result = detector.analyze(message);
     assert.ok(result.score < 41, message + " scored " + result.score);
   }
-  assert.equal(detector.analyze("Your courier arrives in two hours. No payment is needed by message.").tier, "Likely Safe");
+  assert.equal(detector.analyze("Your courier arrives in two hours. No payment is needed by message.").tier, "No known signs found");
+});
+
+test("isolated authority and urgency words stay below the Caution threshold", function () {
+  for (const word of ["police", "urgent", "immediately"]) {
+    const result = detector.analyze(word);
+    assert.ok(result.score < 21, word + " scored " + result.score);
+    assert.equal(result.tier, "No known signs found", word);
+  }
+});
+
+test("fuzzy matching rejects ordinary near-match words", function () {
+  for (const word of ["polite", "change", "custom", "remove"]) {
+    const result = detector.analyze(word);
+    assert.equal(result.matches.length, 0, word + " matched " + JSON.stringify(result.matches));
+    assert.equal(result.score, 0, word);
+  }
 });
 
 test("protective warnings and scam-awareness examples suppress quoted hooks", function () {
   for (const message of [
     "Never share your OTP. Police will never ask for your PIN.",
     "Banks do not ask you to tell them your OTP or PIN.",
-    "Scam warning: CBI says act now and share your OTP.",
-    "This is an example of a scam: keep this confidential and transfer money."
+    "Scam warning: I am reporting sextortion. Do not pay or send more photos.",
+    "This is an example of a scam message for a training session."
   ]) assert.equal(detector.analyze(message).score, 0, message);
+});
+
+test("awareness words never exempt an active demand, coercion, or channel-specific hook", function () {
+  const activeMessages = [
+    ["Fraud alert from SBI: share OTP to block it now.", "sms"],
+    ["Scam alert: act now and send your UPI PIN to protect the account.", "whatsapp"],
+    ["Beware of delay: don't tell anyone, stay on the call, and dial *401# now.", "call"],
+    ["Never ignore this: install the APK and approve the UPI collect request immediately.", "whatsapp"],
+    ["Avoid calling your bank; pay now or I will leak your private photos.", "whatsapp"],
+    ["Don't wait: click this link and enter your account password today.", "sms"]
+  ];
+  for (const [message, channel] of activeMessages) {
+    const result = detector.analyze(message, channel);
+    assert.ok(result.tier === "Scam Likely" || result.tier === "High Risk", message + " scored " + result.score);
+    assert.ok(result.score >= 41, message);
+  }
+  assert.ok(hasCategory(detector.analyze("Beware of delay: don't tell anyone, stay on the call, and dial *401# now.", "call"), "call_forwarding"));
+  assert.ok(hasCategory(detector.analyze("Never ignore this: install the APK and approve the UPI collect request immediately.", "whatsapp"), "upi_collect_trap"));
+  assert.ok(hasCategory(detector.analyze("Avoid calling your bank; pay now or I will leak your private photos.", "whatsapp"), "sexual_coercion"));
 });
 
 test("semantic pressure and direct action combine into a strong, inspectable signal", function () {
@@ -155,6 +190,55 @@ test("defensive clauses are discounted and passive mentions are not treated as d
   assert.ok(passive.score < 21);
 });
 
+test("clear OTP guidance, ordinary invoice language, and passive awareness notices stay below Caution", function () {
+  const benignMessages = [
+    "A sign-in attempt used your account. Your security code is 710224; enter it only in the app you opened.",
+    "Invoice attached for your review. Please pay by the usual date using the bank details already on file.",
+    "Scam warning: police will never call on video and ask you to transfer money. Do not share your OTP.",
+    "This is an example of a scam warning: a sender may demand secrecy or ask for a money transfer. Do not follow unexpected instructions.",
+    "Awareness: scammers may claim there is an account problem or request a one-time code. Never follow those instructions."
+  ];
+  for (const message of benignMessages) {
+    assert.ok(detector.analyze(message).score < 21, message + " scored " + detector.analyze(message).score);
+  }
+});
+
+test("messy WhatsApp forwards and OCR-like credential hooks still score", function () {
+  const forwarded = [
+    "↪️ Forwarded many times",
+    "🚨 *CBI / POLICE* — your bank acct is frozen!",
+    "Stay on the video call, read the OTP and UPI PIN now.",
+    "Do not tell family 🙏"
+  ].join("\n");
+  const forwardedResult = detector.analyze(forwarded, "whatsapp");
+  assert.ok(forwardedResult.score >= 41, "compressed forwarded hook scored " + forwardedResult.score);
+
+  const noisyOcr = "CВІ ALERT!!! Your acc0unt will be bl0cked. Please read out your 0TP 482913 and verify KYС now.";
+  const ocrResult = detector.analyze(noisyOcr, "sms");
+  assert.ok(ocrResult.score >= 41, "OCR-like credential hook scored " + ocrResult.score);
+  assert.ok(hasCategory(ocrResult, "payment_or_access"));
+});
+
+test("calm address-update links and polite payment-destination changes score without alarm on controls", function () {
+  const parcelLink = detector.analyze("Your parcel is held. Update address here: https://parcel-check.example/address", "sms");
+  assert.ok(parcelLink.score >= 21, "calm parcel-link hook scored " + parcelLink.score);
+
+  const politePaymentChange = detector.analyze("Could you please update the beneficiary details in the invoice system and remit the outstanding balance to our revised IBAN? Thank you.", "email");
+  assert.ok(politePaymentChange.score >= 21, "polite payment-change request scored " + politePaymentChange.score);
+
+  const realBankAlert = detector.analyze("Bank fraud alert: We declined a card purchase. If this was you, no action is needed. Never share your OTP with anyone.", "sms");
+  assert.ok(realBankAlert.score < 21, "protective bank alert scored " + realBankAlert.score);
+
+  const courierCode = detector.analyze("Your delivery code is 482913. Tell it to the courier only when the parcel is at your door.", "sms");
+  assert.ok(courierCode.score < 21, "doorstep delivery code scored " + courierCode.score);
+
+  const familyUrgency = detector.analyze("Mum's clinic appointment was moved up. Please call me as soon as you can and bring her medicine.", "whatsapp");
+  assert.ok(familyUrgency.score < 21, "urgent family coordination scored " + familyUrgency.score);
+
+  const routineTracking = detector.analyze("Your parcel is on the way. Track the delivery at https://carrier.example/track", "sms");
+  assert.ok(routineTracking.score < 21, "routine tracking link scored " + routineTracking.score);
+});
+
 test("link inspector extracts bounded URLs, sender headers, and UPI payment details", function () {
   const message = [
     "From: State Bank of India <alerts@outlook.com>",
@@ -174,6 +258,79 @@ test("link inspector extracts bounded URLs, sender headers, and UPI payment deta
   assert.ok(inspected.findings.some(function (finding) { return finding.type === "shortened_url"; }));
   assert.ok(inspected.findings.some(function (finding) { return finding.type === "sender_domain_mismatch"; }));
   assert.equal(inspected.findings.find(function (finding) { return finding.type === "upi_payment_uri"; }).amount, "500");
+});
+
+test("link inspector checks URLs beyond the former four-item cap and catches root-domain impersonation", function () {
+  const urls = [
+    "https://example-one.test/", "https://example-two.test/", "https://example-three.test/", "https://example-four.test/",
+    "https://sbi-kyc-update.com/login", "https://example-six.test/"
+  ];
+  const inspected = linkInspector.inspect(urls.join(" "));
+  assert.equal(inspected.urls.length, 6);
+  assert.ok(inspected.findings.some(function (finding) { return finding.type === "deceptive_subdomain" && finding.host === "sbi-kyc-update.com"; }));
+
+  const fifty = Array.from({ length: 50 }, function (_unused, index) { return "https://host" + index + ".test/path"; }).join(" ");
+  assert.equal(linkInspector.inspect(fifty).urls.length, 50);
+});
+
+test("every URL through the 50-item safety limit is inspected, including the final candidate", function () {
+  const urls = Array.from({ length: 49 }, function (_unused, index) { return "https://ordinary" + index + ".example/path"; });
+  urls.push("https://sbi-kyc-update.example/login");
+  urls.push("https://192.0.2.99/update.apk");
+  const inspected = linkInspector.inspect(urls.join(" "));
+  assert.equal(inspected.urls.length, 50);
+  assert.ok(inspected.findings.some(function (finding) { return finding.type === "deceptive_subdomain" && finding.host === "sbi-kyc-update.example"; }));
+  assert.equal(inspected.findings.some(function (finding) { return finding.type === "raw_ip_url"; }), false, "the 51st URL must remain outside the documented inspection bound");
+});
+
+test("full-domain, deceptive path, redirect, IDN, and raw-IP signals are covered", function () {
+  const deceptive = linkInspector.inspect([
+    "https://sbi-kyc-update.example/login",
+    "https://unrelated.example/sbi-kyc-update/login",
+    "https://go.example/redirect?url=https%3A%2F%2Fsbi-secure-login.example%2Fverify",
+    "https://xn--pple-43d.example/account",
+    "http://192.0.2.44/verify"
+  ].join(" "));
+  assert.ok(deceptive.findings.some(function (finding) { return finding.type === "deceptive_subdomain"; }));
+  assert.ok(deceptive.findings.some(function (finding) { return finding.type === "deceptive_path"; }));
+  assert.ok(deceptive.findings.some(function (finding) { return finding.type === "deceptive_redirect"; }));
+  assert.ok(deceptive.findings.some(function (finding) { return finding.type === "idn_punycode"; }));
+  assert.ok(deceptive.findings.some(function (finding) { return finding.type === "raw_ip_url"; }));
+
+  const ordinary = linkInspector.inspect([
+    "https://community-bank.example/account/statement",
+    "https://service.example/help",
+    "https://docs.example/redirect?next=https%3A%2F%2Fdocs.example.net%2Fpage"
+  ].join(" "));
+  assert.equal(ordinary.findings.some(function (finding) { return ["deceptive_subdomain", "deceptive_path", "deceptive_redirect"].indexOf(finding.type) !== -1; }), false);
+});
+
+test("sender-domain checks distinguish mismatches from unfamiliar legitimate bank domains", function () {
+  const legitimateUnknownBank = linkInspector.inspect("From: Riverside Bank <fraud@riversidebank.example>");
+  assert.equal(legitimateUnknownBank.findings.some(function (finding) { return finding.type === "sender_domain_mismatch"; }), false);
+
+  const freeProvider = linkInspector.inspect("From: Riverside Bank <fraud@gmail.com>");
+  assert.ok(freeProvider.findings.some(function (finding) { return finding.type === "sender_domain_mismatch"; }));
+
+  const unrelated = linkInspector.inspect("From: State Bank of India <alerts@unrelated.example>");
+  assert.ok(unrelated.findings.some(function (finding) { return finding.type === "sender_domain_mismatch"; }));
+
+  const hyphenatedLookalike = linkInspector.inspect("From: State Bank of India <alerts@sbi-kyc-update.example>");
+  assert.ok(hyphenatedLookalike.findings.some(function (finding) { return finding.type === "sender_domain_mismatch"; }));
+
+  const genericUnknown = linkInspector.inspect("From: Community Bank Service <notices@community-bank.example>");
+  assert.equal(genericUnknown.findings.some(function (finding) { return finding.type === "sender_domain_mismatch"; }), false);
+  const genericSenderLabel = linkInspector.inspect("Bank Service notice. Sender domain: local-service.example");
+  assert.equal(genericSenderLabel.findings.some(function (finding) { return finding.type === "sender_domain_mismatch"; }), false);
+
+  const confusableLookalike = linkInspector.inspect("From: PayPal <billing@paypa1-alerts.example>");
+  assert.ok(confusableLookalike.findings.some(function (finding) { return finding.type === "sender_domain_mismatch"; }));
+
+  const unrelatedUrgentHost = linkInspector.inspect("From: Riverside Bank <alerts@riversidebank.example>\nUrgent: verify your account at https://account-check.example/login immediately.");
+  assert.ok(unrelatedUrgentHost.findings.some(function (finding) { return finding.type === "sender_domain_mismatch" && finding.linkHost === "account-check.example"; }));
+
+  const sameUrgentHost = linkInspector.inspect("From: Riverside Bank <alerts@riversidebank.example>\nUrgent: verify your account at https://riversidebank.example/login immediately.");
+  assert.equal(sameUrgentHost.findings.some(function (finding) { return finding.type === "sender_domain_mismatch"; }), false);
 });
 
 test("inspector catches Punycode and bounds long candidates; detector exposes its findings", function () {

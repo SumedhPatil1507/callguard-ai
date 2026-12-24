@@ -103,6 +103,7 @@
         summaryEmpty: "Paste a message to check for common scam warning signs. Leave out private information.",
         summarySignals: "Possible pressure signs: {signals}. Verify independently before acting.",
         summarySafe: "No strong hooks from this starter check were found. Scams can still look ordinary, so verify unexpected requests independently.",
+        safeVerdictNote: "This check only looks for common pressure tactics—if something feels off, verify independently before acting.",
         statusCheckError: "The message could not be checked. Pause and verify any request using contact details you find independently.",
         stopTitle: "Stop Before You Act",
         blockedOtp: "Do NOT share an OTP or UPI PIN.",
@@ -116,11 +117,11 @@
         helpOffline: "This guidance is available offline. Official portals need an internet connection. Always confirm contact details independently.",
         helpRegionNames: { india: "India", us: "United States", uk: "United Kingdom", global: "EU / Global" }
       }),
-      tiers: { "Likely Safe": "Likely Safe", Caution: "Caution", "High Risk": "High Risk", "Scam Likely": "Scam Likely", EMPTY: "Add a message to check" },
+      tiers: { "No known signs found": "No known signs found", Caution: "Caution", "High Risk": "High Risk", "Scam Likely": "Scam Likely", EMPTY: "Add a message to check" },
       categories: { authority: "Authority or identity claim", urgency: "Urgency or deadline pressure", payment_or_access: "Payment or code request", remote_access_or_link: "Link or remote-access pressure", secrecy: "Secrecy or isolation request", call_forwarding: "Call-forwarding code request", sms_short_link: "Shortened SMS link", unknown_sender_lure: "Unknown sender or forwarded lure", upi_collect_trap: "UPI collect or PIN trap", unsafe_app_install: "APK or screen-sharing request", invoice_domain_spoof: "Invoice or sender-domain pressure", call_control: "Call or video control", sexual_coercion: "Blackmail or sextortion threat" },
       actions: {
         EMPTY: ["Paste a message without private details.", "Verify unexpected requests independently."],
-        "Likely Safe": ["No strong warning signs were found; this does not prove the message is genuine.", "Verify unexpected requests before sharing information, codes, or money."],
+        "No known signs found": ["No strong warning signs were found; this does not prove the message is genuine.", "Verify unexpected requests before sharing information, codes, or money."],
         Caution: ["Pause before replying, paying, or tapping a link.", "Check the request using a contact method you find independently.", "Ask someone you trust if anything feels unusual."],
         "High Risk": ["Pause and end the call if you are being rushed or isolated.", "Do not share codes, passwords, payment details, or device access.", "Contact the organization or person using a saved, trusted number."],
         "Scam Likely": ["Hang up or stop replying. Do not follow the sender's instructions.", "Do not share codes, passwords, money, or device access.", "Contact your bank or the person through a trusted, independent channel."]
@@ -146,13 +147,13 @@
         clearAnnouncement: "संदेश और नतीजे साफ़ कर दिए गए।", emptyAnnouncement: "जाँचने के लिए संदेश नहीं है। निजी जानकारी हटाकर संदेश पेस्ट करें।",
         count: "{count} / {max}", signalCountOne: "{tier}। {count} चेतावनी संकेत मिला।", signalCountMany: "{tier}। {count} चेतावनी संकेत मिले।",
         summaryEmpty: "आम धोखाधड़ी संकेत देखने के लिए संदेश डालें। निजी जानकारी शामिल न करें।", summarySignals: "दबाव के संभावित संकेत: {signals}। आगे बढ़ने से पहले अलग से पुष्टि करें।",
-        summarySafe: "इस शुरुआती जाँच में बड़े संकेत नहीं मिले। फिर भी अनजान अनुरोध की अलग से पुष्टि करें।", statusCheckError: "संदेश की जाँच नहीं हो सकी। रुकें और अनुरोध की पुष्टि किसी भरोसेमंद संपर्क से करें।"
+        summarySafe: "इस शुरुआती जाँच में बड़े संकेत नहीं मिले। फिर भी अनजान अनुरोध की अलग से पुष्टि करें।", safeVerdictNote: "यह जाँच केवल आम दबाव की तरकीबें पहचानती है—कुछ ठीक न लगे, तो कदम उठाने से पहले अलग से पुष्टि करें।", statusCheckError: "संदेश की जाँच नहीं हो सकी। रुकें और अनुरोध की पुष्टि किसी भरोसेमंद संपर्क से करें।"
       }),
-      tiers: { "Likely Safe": "बड़े संकेत नहीं मिले", Caution: "सावधानी रखें", "High Risk": "ज़्यादा जोखिम", "Scam Likely": "धोखाधड़ी की आशंका", EMPTY: "जाँचने के लिए संदेश डालें" },
+      tiers: { "No known signs found": "बड़े संकेत नहीं मिले", Caution: "सावधानी रखें", "High Risk": "ज़्यादा जोखिम", "Scam Likely": "धोखाधड़ी की आशंका", EMPTY: "जाँचने के लिए संदेश डालें" },
       categories: { authority: "अधिकारी या पहचान का दावा", urgency: "जल्दबाज़ी या समय-सीमा का दबाव", payment_or_access: "भुगतान या कोड की माँग", remote_access_or_link: "लिंक या डिवाइस पहुँच का दबाव", secrecy: "गुप्त रखने या अलग करने की माँग", call_forwarding: "कॉल फ़ॉरवर्ड करने का कोड", sms_short_link: "SMS का छोटा लिंक", unknown_sender_lure: "अनजान नंबर या फ़ॉरवर्डेड संदेश", upi_collect_trap: "UPI कलेक्ट या PIN का जाल", unsafe_app_install: "APK या स्क्रीन शेयर की माँग", invoice_domain_spoof: "संदिग्ध इनवॉइस या ईमेल डोमेन", call_control: "कॉल या वीडियो पर रोकने का दबाव", sexual_coercion: "ब्लैकमेल या निजी वीडियो की धमकी" },
       actions: {
         EMPTY: ["निजी जानकारी हटाकर संदेश पेस्ट करें।", "अनजान अनुरोध की अलग से पुष्टि करें।"],
-        "Likely Safe": ["बड़े संकेत नहीं मिले; इससे संदेश के सही होने की गारंटी नहीं मिलती।", "जानकारी, कोड या पैसे देने से पहले अनुरोध की पुष्टि करें।"],
+        "No known signs found": ["बड़े संकेत नहीं मिले; इससे संदेश के सही होने की गारंटी नहीं मिलती।", "जानकारी, कोड या पैसे देने से पहले अनुरोध की पुष्टि करें।"],
         Caution: ["जवाब देने, भुगतान करने या लिंक खोलने से पहले रुकें।", "भरोसेमंद नंबर या आधिकारिक ऐप से जाँचें।", "कुछ असामान्य लगे तो भरोसेमंद व्यक्ति से बात करें।"],
         "High Risk": ["जल्दबाज़ी या अकेले रखने का दबाव हो तो कॉल रोकें।", "कोड, पासवर्ड, भुगतान या डिवाइस की पहुँच साझा न करें।", "संस्था या व्यक्ति से सेव किए भरोसेमंद नंबर पर संपर्क करें।"],
         "Scam Likely": ["कॉल काटें या जवाब देना रोकें। भेजने वाले के निर्देश न मानें।", "कोड, पासवर्ड, पैसे या डिवाइस की पहुँच साझा न करें।", "बैंक या व्यक्ति से अलग, भरोसेमंद माध्यम से संपर्क करें।"]
@@ -179,11 +180,11 @@
         summaryEmpty: "ಸಾಮಾನ್ಯ ವಂಚನೆ ಸೂಚನೆಗಳನ್ನು ಪರಿಶೀಲಿಸಲು ಸಂದೇಶ ಹಾಕಿ. ಖಾಸಗಿ ಮಾಹಿತಿಯನ್ನು ಬಿಡಿ.", summarySignals: "ಒತ್ತಡದ ಸಂಭವನೀಯ ಸೂಚನೆಗಳು: {signals}. ಮುಂದುವರಿಯುವ ಮೊದಲು ಸ್ವತಂತ್ರವಾಗಿ ಪರಿಶೀಲಿಸಿ.",
         summarySafe: "ಈ ಪ್ರಾಥಮಿಕ ಪರಿಶೀಲನೆಯಲ್ಲಿ ಬಲವಾದ ಸೂಚನೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ. ಅನಿರೀಕ್ಷಿತ ವಿನಂತಿಯನ್ನು ಸ್ವತಂತ್ರವಾಗಿ ಪರಿಶೀಲಿಸಿ.", statusCheckError: "ಸಂದೇಶವನ್ನು ಪರಿಶೀಲಿಸಲಾಗಲಿಲ್ಲ. ನಿಲ್ಲಿಸಿ, ವಿಶ್ವಾಸಾರ್ಹ ಸಂಪರ್ಕದ ಮೂಲಕ ಪರಿಶೀಲಿಸಿ."
       }),
-      tiers: { "Likely Safe": "ಬಲವಾದ ಸೂಚನೆಗಳಿಲ್ಲ", Caution: "ಎಚ್ಚರಿಕೆ ವಹಿಸಿ", "High Risk": "ಹೆಚ್ಚಿನ ಅಪಾಯ", "Scam Likely": "ವಂಚನೆಯ ಸಾಧ್ಯತೆ", EMPTY: "ಪರಿಶೀಲಿಸಲು ಸಂದೇಶ ಸೇರಿಸಿ" },
+      tiers: { "No known signs found": "ಬಲವಾದ ಸೂಚನೆಗಳಿಲ್ಲ", Caution: "ಎಚ್ಚರಿಕೆ ವಹಿಸಿ", "High Risk": "ಹೆಚ್ಚಿನ ಅಪಾಯ", "Scam Likely": "ವಂಚನೆಯ ಸಾಧ್ಯತೆ", EMPTY: "ಪರಿಶೀಲಿಸಲು ಸಂದೇಶ ಸೇರಿಸಿ" },
       categories: { authority: "ಅಧಿಕಾರ ಅಥವಾ ಗುರುತಿನ ಹೇಳಿಕೆ", urgency: "ತುರ್ತು ಅಥವಾ ಗಡುವಿನ ಒತ್ತಡ", payment_or_access: "ಪಾವತಿ ಅಥವಾ ಕೋಡ್ ಬೇಡಿಕೆ", remote_access_or_link: "ಲಿಂಕ್ ಅಥವಾ ಸಾಧನ ಪ್ರವೇಶದ ಒತ್ತಡ", secrecy: "ರಹಸ್ಯವಾಗಿಡಲು ಅಥವಾ ಪ್ರತ್ಯೇಕಿಸಲು ಒತ್ತಡ", call_forwarding: "ಕರೆ ಫಾರ್ವರ್ಡ್ ಕೋಡ್ ಬೇಡಿಕೆ", sms_short_link: "SMS ಸಂಕ್ಷಿಪ್ತ ಲಿಂಕ್", unknown_sender_lure: "ಅಪರಿಚಿತ ಸಂಖ್ಯೆ ಅಥವಾ ಫಾರ್ವರ್ಡ್ ಸಂದೇಶ", upi_collect_trap: "UPI ಕಲೆಕ್ಟ್ ಅಥವಾ PIN ಬಲೆ", unsafe_app_install: "APK ಅಥವಾ ಸ್ಕ್ರೀನ್ ಹಂಚಿಕೆ ಬೇಡಿಕೆ", invoice_domain_spoof: "ಸಂದೇಹಾಸ್ಪದ ಇನ್‌ವಾಯ್ಸ್ ಅಥವಾ ಇಮೇಲ್ ಡೊಮೇನ್", call_control: "ಕರೆ ಅಥವಾ ವೀಡಿಯೊ ನಿಯಂತ್ರಣ", sexual_coercion: "ಬ್ಲ್ಯಾಕ್‌ಮೇಲ್ ಅಥವಾ ಖಾಸಗಿ ವೀಡಿಯೊ ಬೆದರಿಕೆ" },
       actions: {
         EMPTY: ["ಖಾಸಗಿ ವಿವರಗಳಿಲ್ಲದ ಸಂದೇಶವನ್ನು ಅಂಟಿಸಿ.", "ಅನಿರೀಕ್ಷಿತ ವಿನಂತಿಗಳನ್ನು ಸ್ವತಂತ್ರವಾಗಿ ಪರಿಶೀಲಿಸಿ."],
-        "Likely Safe": ["ಬಲವಾದ ಸೂಚನೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ; ಇದರಿಂದ ಸಂದೇಶ ನಿಜವೆಂದು ಖಚಿತವಾಗುವುದಿಲ್ಲ.", "ಮಾಹಿತಿ, ಕೋಡ್ ಅಥವಾ ಹಣ ಹಂಚುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ."],
+        "No known signs found": ["ಬಲವಾದ ಸೂಚನೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ; ಇದರಿಂದ ಸಂದೇಶ ನಿಜವೆಂದು ಖಚಿತವಾಗುವುದಿಲ್ಲ.", "ಮಾಹಿತಿ, ಕೋಡ್ ಅಥವಾ ಹಣ ಹಂಚುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ."],
         Caution: ["ಉತ್ತರಿಸುವ, ಪಾವತಿಸುವ ಅಥವಾ ಲಿಂಕ್ ತೆರೆಯುವ ಮೊದಲು ನಿಲ್ಲಿಸಿ.", "ನಿಮಗೆ ಸ್ವತಂತ್ರವಾಗಿ ತಿಳಿದಿರುವ ಸಂಪರ್ಕದ ಮೂಲಕ ಪರಿಶೀಲಿಸಿ.", "ಅಸಾಮಾನ್ಯವೆನಿಸಿದರೆ ವಿಶ್ವಾಸಾರ್ಹ ವ್ಯಕ್ತಿಯನ್ನು ಕೇಳಿ."],
         "High Risk": ["ತುರ್ತು ಅಥವಾ ಪ್ರತ್ಯೇಕಿಸುವ ಒತ್ತಡವಿದ್ದರೆ ಕರೆಯನ್ನು ನಿಲ್ಲಿಸಿ.", "ಕೋಡ್, ಪಾಸ್‌ವರ್ಡ್, ಹಣ ಅಥವಾ ಸಾಧನ ಪ್ರವೇಶ ಹಂಚಬೇಡಿ.", "ಅಧಿಕೃತ ಆಪ್ ಅಥವಾ ಉಳಿಸಿದ ವಿಶ್ವಾಸಾರ್ಹ ಸಂಖ್ಯೆಗೆ ಸಂಪರ್ಕಿಸಿ."],
         "Scam Likely": ["ಕರೆಯನ್ನು ಕಡಿತಗೊಳಿಸಿ ಅಥವಾ ಉತ್ತರಿಸುವುದನ್ನು ನಿಲ್ಲಿಸಿ.", "ಕೋಡ್, ಪಾಸ್‌ವರ್ಡ್, ಹಣ ಅಥವಾ ಸಾಧನ ಪ್ರವೇಶ ಹಂಚಬೇಡಿ.", "ಬ್ಯಾಂಕ್ ಅಥವಾ ವ್ಯಕ್ತಿಯನ್ನು ಸ್ವತಂತ್ರ ವಿಶ್ವಾಸಾರ್ಹ ಮಾರ್ಗದಿಂದ ಸಂಪರ್ಕಿಸಿ."]
@@ -210,11 +211,11 @@
         summaryEmpty: "பொதுவான மோசடி அறிகுறிகளைப் பார்க்க செய்தியைச் சேர்க்கவும். தனிப்பட்ட தகவல்களை விடுங்கள்.", summarySignals: "அழுத்தத்தின் சாத்தியமான அறிகுறிகள்: {signals}. செயல்படும் முன் தனியாகச் சரிபாருங்கள்.",
         summarySafe: "இந்த ஆரம்பச் சரிபார்ப்பில் வலுவான அறிகுறிகள் இல்லை. எதிர்பாராத கோரிக்கைகளைத் தனியாகச் சரிபாருங்கள்.", statusCheckError: "செய்தியைச் சரிபார்க்க முடியவில்லை. நிறுத்தி, நம்பகமான தொடர்பு வழியில் உறுதிப்படுத்துங்கள்."
       }),
-      tiers: { "Likely Safe": "வலுவான அறிகுறிகள் இல்லை", Caution: "எச்சரிக்கையாக இருங்கள்", "High Risk": "அதிக ஆபத்து", "Scam Likely": "மோசடியாக இருக்கலாம்", EMPTY: "சரிபார்க்க செய்தியைச் சேர்க்கவும்" },
+      tiers: { "No known signs found": "வலுவான அறிகுறிகள் இல்லை", Caution: "எச்சரிக்கையாக இருங்கள்", "High Risk": "அதிக ஆபத்து", "Scam Likely": "மோசடியாக இருக்கலாம்", EMPTY: "சரிபார்க்க செய்தியைச் சேர்க்கவும்" },
       categories: { authority: "அதிகார அல்லது அடையாளக் கூற்று", urgency: "அவசரம் அல்லது காலக்கெடு அழுத்தம்", payment_or_access: "பணம் அல்லது குறியீடு கோரிக்கை", remote_access_or_link: "இணைப்பு அல்லது சாதன அணுகல் அழுத்தம்", secrecy: "ரகசியம் அல்லது தனிமைப்படுத்தல் கோரிக்கை", call_forwarding: "அழைப்பைத் திருப்பும் குறியீடு", sms_short_link: "குறுக்கப்பட்ட SMS இணைப்பு", unknown_sender_lure: "அறியாத எண் அல்லது பகிரப்பட்ட செய்தி", upi_collect_trap: "UPI கோரிக்கை அல்லது PIN வலை", unsafe_app_install: "APK அல்லது திரைப் பகிர்வு கோரிக்கை", invoice_domain_spoof: "சந்தேகமான விலைப்பட்டியல் அல்லது மின்னஞ்சல் டொமைன்", call_control: "அழைப்பு அல்லது வீடியோ கட்டுப்பாடு", sexual_coercion: "மிரட்டல் அல்லது தனிப்பட்ட வீடியோ அச்சுறுத்தல்" },
       actions: {
         EMPTY: ["தனிப்பட்ட விவரங்கள் இல்லாத செய்தியை ஒட்டவும்.", "எதிர்பாராத கோரிக்கைகளைத் தனியாகச் சரிபாருங்கள்."],
-        "Likely Safe": ["வலுவான அறிகுறிகள் இல்லை; இது செய்தி உண்மை என்பதற்கான உறுதி அல்ல.", "தகவல், குறியீடு அல்லது பணத்தைப் பகிரும் முன் சரிபாருங்கள்."],
+        "No known signs found": ["வலுவான அறிகுறிகள் இல்லை; இது செய்தி உண்மை என்பதற்கான உறுதி அல்ல.", "தகவல், குறியீடு அல்லது பணத்தைப் பகிரும் முன் சரிபாருங்கள்."],
         Caution: ["பதில் அளிப்பதற்கு, பணம் செலுத்துவதற்கு அல்லது இணைப்பைத் திறப்பதற்கு முன் நிறுத்துங்கள்.", "நீங்களே கண்டறிந்த தொடர்பு வழியில் சரிபாருங்கள்.", "சந்தேகம் இருந்தால் நம்பகமான ஒருவரிடம் பேசுங்கள்."],
         "High Risk": ["அவசரப்படுத்தினால் அல்லது தனிமைப்படுத்தினால் அழைப்பை நிறுத்துங்கள்.", "குறியீடு, கடவுச்சொல், பணம் அல்லது சாதன அணுகலைப் பகிர வேண்டாம்.", "நம்பகமான எண்ணில் வங்கி அல்லது நிறுவனத்தைத் தொடர்புகொள்ளுங்கள்."],
         "Scam Likely": ["அழைப்பைத் துண்டிக்கவும் அல்லது பதிலளிப்பதை நிறுத்தவும்.", "குறியீடு, கடவுச்சொல், பணம் அல்லது சாதன அணுகலைப் பகிர வேண்டாம்.", "வங்கி அல்லது நபரைத் தனியான நம்பகமான வழியில் தொடர்புகொள்ளுங்கள்."]
@@ -241,11 +242,11 @@
         summaryEmpty: "सामान्य फसवणुकीचे संकेत तपासण्यासाठी संदेश द्या. खाजगी माहिती टाळा.", summarySignals: "दबावाचे संभाव्य संकेत: {signals}. कृती करण्यापूर्वी स्वतंत्रपणे खात्री करा.",
         summarySafe: "या प्राथमिक तपासणीत ठोस संकेत आढळले नाहीत. अनपेक्षित विनंत्यांची स्वतंत्रपणे खात्री करा.", statusCheckError: "संदेश तपासता आला नाही. थांबा आणि विश्वासार्ह संपर्कातून खात्री करा."
       }),
-      tiers: { "Likely Safe": "ठोस संकेत नाहीत", Caution: "सावध रहा", "High Risk": "जास्त धोका", "Scam Likely": "फसवणूक असण्याची शक्यता", EMPTY: "तपासण्यासाठी संदेश द्या" },
+      tiers: { "No known signs found": "ठोस संकेत नाहीत", Caution: "सावध रहा", "High Risk": "जास्त धोका", "Scam Likely": "फसवणूक असण्याची शक्यता", EMPTY: "तपासण्यासाठी संदेश द्या" },
       categories: { authority: "अधिकारी किंवा ओळखीचा दावा", urgency: "घाई किंवा मुदतीचा दबाव", payment_or_access: "पैसे किंवा कोडची मागणी", remote_access_or_link: "लिंक किंवा डिव्हाइस प्रवेशाचा दबाव", secrecy: "गुप्त ठेवण्याची किंवा वेगळे करण्याची मागणी", call_forwarding: "कॉल फॉरवर्डिंग कोडची मागणी", sms_short_link: "लहान केलेली SMS लिंक", unknown_sender_lure: "अनोळखी नंबर किंवा फॉरवर्ड केलेला संदेश", upi_collect_trap: "UPI कलेक्ट किंवा PINचा सापळा", unsafe_app_install: "APK किंवा स्क्रीन शेअरची मागणी", invoice_domain_spoof: "संशयास्पद इनव्हॉइस किंवा ईमेल डोमेन", call_control: "कॉल किंवा व्हिडिओवर नियंत्रण", sexual_coercion: "ब्लॅकमेल किंवा खाजगी व्हिडिओची धमकी" },
       actions: {
         EMPTY: ["खाजगी माहिती नसलेला संदेश पेस्ट करा.", "अनपेक्षित विनंतीची स्वतंत्रपणे खात्री करा."],
-        "Likely Safe": ["ठोस संकेत आढळले नाहीत; याचा अर्थ संदेश खरा आहे याची खात्री नाही.", "माहिती, कोड किंवा पैसे देण्यापूर्वी तपासा."],
+        "No known signs found": ["ठोस संकेत आढळले नाहीत; याचा अर्थ संदेश खरा आहे याची खात्री नाही.", "माहिती, कोड किंवा पैसे देण्यापूर्वी तपासा."],
         Caution: ["उत्तर देण्यापूर्वी, पैसे भरण्यापूर्वी किंवा लिंक उघडण्यापूर्वी थांबा.", "स्वतः शोधलेल्या संपर्कातून खात्री करा.", "काही वेगळे वाटल्यास विश्वासू व्यक्तीशी बोला."],
         "High Risk": ["घाई किंवा एकटे ठेवण्याचा दबाव असल्यास कॉल थांबवा.", "कोड, पासवर्ड, पैसे किंवा डिव्हाइसचा प्रवेश शेअर करू नका.", "संस्थेशी सेव्ह केलेल्या विश्वासार्ह नंबरवर संपर्क करा."],
         "Scam Likely": ["कॉल कट करा किंवा उत्तर देणे थांबवा.", "कोड, पासवर्ड, पैसे किंवा डिव्हाइसचा प्रवेश शेअर करू नका.", "बँक किंवा व्यक्तीशी स्वतंत्र विश्वासार्ह मार्गाने संपर्क करा."]

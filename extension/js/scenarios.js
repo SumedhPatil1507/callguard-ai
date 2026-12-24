@@ -69,7 +69,7 @@
       channel: "sms",
       label: "SMS account link",
       description: "Hinglish account warning with a shortened SMS link",
-      expectedTier: "High Risk",
+      expectedTier: "Scam Likely",
       message: "SMS: Your account band ho jayega today. Complete kyc update now at https://bit.ly/cgverify"
     }),
     Object.freeze({
@@ -85,7 +85,7 @@
       channel: "email",
       label: "Spoofed invoice email",
       description: "Urgent invoice with a lookalike sender domain and changed bank details",
-      expectedTier: "High Risk",
+      expectedTier: "Scam Likely",
       message: "Urgent invoice overdue: the sender uses a lookalike domain. Pay now using the updated bank details."
     }),
     Object.freeze({
@@ -108,7 +108,7 @@
       id: "benign-delivery",
       label: "Courier update",
       description: "Routine delivery window with no payment request",
-      expectedTier: "Likely Safe",
+      expectedTier: "No known signs found",
       message: "Your courier delivery window is within 2 hours. No payment is needed by message. Call me back soon if this time does not work for you."
     }),
     Object.freeze({

@@ -122,7 +122,7 @@ function createPage(detectorOverride, scenariosOverride, browserOptions) {
     if (command === "copy" && document.body.children[0]) fallbackCopiedText = document.body.children[0].value;
     return command === "copy";
   };
-  ["message-input", "analyze-button", "clear-button", "microphone-button", "speech-guidance-button", "speech-stop-button", "copy-summary-button", "copy-status", "copy-fallback", "file-input", "upload-status", "voice-status", "language-select", "channel-select", "preset-list", "result-panel", "result-icon", "result-badge", "verdict", "explanation", "matches-list", "actions-list", "status-announcer", "character-count"].forEach(function (id) {
+  ["message-input", "analyze-button", "clear-button", "microphone-button", "speech-guidance-button", "speech-stop-button", "copy-summary-button", "copy-status", "copy-fallback", "file-input", "upload-status", "audio-preview-container", "voice-status", "language-select", "channel-select", "region-select", "region-help-content", "preset-list", "result-panel", "result-icon", "result-badge", "verdict", "low-risk-note", "explanation", "matches-list", "actions-list", "edge-export-open", "edge-export-content", "edge-export-label", "edge-export-preview", "edge-export-copy", "edge-export-download", "edge-export-status", "status-announcer", "character-count"].forEach(function (id) {
     elements[id] = new FakeElement(id === "message-input" ? "textarea" : "div", id, document);
   });
   elements["language-select"].value = "en-IN";
@@ -206,6 +206,17 @@ test("presets render as safe buttons and rapid clicks cannot append stale result
   assert.equal(elements["result-badge"].textContent, "Scam Likely");
   assert.equal(elements["matches-list"].children.length, 4);
   assert.ok(elements["actions-list"].children.length > 0);
+});
+
+test("lowest-risk verdict uses non-reassuring wording with its independent-check note", async function () {
+  const page = createPage();
+  page.elements["message-input"].value = "The family lunch is at noon. Bring the folder if you can.";
+  page.elements["analyze-button"].click();
+  await new Promise(function (resolve) { setTimeout(resolve, 390); });
+  assert.equal(page.elements.verdict.textContent, "No known signs found");
+  assert.equal(page.elements["low-risk-note"].hidden, false);
+  assert.match(page.elements["low-risk-note"].textContent, /only looks for common pressure tactics/i);
+  assert.match(page.elements["low-risk-note"].textContent, /verify independently before acting/i);
 });
 
 test("Escape, Clear, and Ctrl/Cmd+Enter update state and announce results", function () {
@@ -394,7 +405,7 @@ test("screenshot OCR engine is loaded only after image selection", function () {
   assert.equal(page.createdTags.some(function (tag) { return tag.indexOf("script-src:") === 0; }), false);
   page.elements["file-input"].files = [{ name: "screen.webp", size: 120, contents: "" }];
   page.elements["file-input"].dispatch("change");
-  assert.equal(page.createdTags.some(function (tag) { return tag === "script-src:https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js"; }), true);
+  assert.equal(page.createdTags.some(function (tag) { return tag === "script-src:/vendor/tesseract/tesseract.min.js"; }), true);
   assert.match(page.elements["upload-status"].textContent, /Reading text from screenshot on this device/);
 });
 
@@ -421,6 +432,8 @@ test("family summary uses a selection-based copy fallback if clipboard access is
 test("PWA manifest, opaque square icons, and offline help guidance are present", function () {
   const manifest = JSON.parse(fs.readFileSync(require.resolve("../manifest.json"), "utf8"));
   const html = fs.readFileSync(require.resolve("../index.html"), "utf8");
+  const uiSource = fs.readFileSync(require.resolve("../js/ui.js"), "utf8");
+  const vercel = JSON.parse(fs.readFileSync(require.resolve("../vercel.json"), "utf8"));
   assert.equal(manifest.id, "/");
   assert.equal(manifest.start_url, "/");
   assert.equal(manifest.scope, "/");
@@ -433,10 +446,24 @@ test("PWA manifest, opaque square icons, and offline help guidance are present",
   }
   assert.match(html, /rel="manifest" href="\/manifest\.json"/);
   assert.match(html, /Official Help &amp; Safe Checks/);
-  assert.match(html, /tel:1930/);
-  assert.match(html, /cybercrime\.gov\.in/);
-  assert.match(html, /sancharsaathi\.gov\.in\/sfc/);
-  assert.match(html, /bank card or statement/);
+  assert.match(html, /http-equiv="Content-Security-Policy"/);
+  assert.match(html, /<option value="en-IN"/);
+  assert.match(html, /<option value="hi-IN"/);
+  assert.doesNotMatch(html.match(/<select id="language-select"[\s\S]*?<\/select>/)[0], /value="(?:kn-IN|ta-IN|mr-IN)"/);
+  assert.match(html, /Stop Before You Act/);
+  assert.match(html, /Copy safe summary for family/);
+  assert.match(html, /language-coverage-note/);
+  assert.match(uiSource, /\/vendor\/tesseract\/tesseract\.min\.js/);
+  assert.match(uiSource, /\/vendor\/tesseract\/worker\.min\.js/);
+  assert.doesNotMatch(uiSource, /https:\/\/(?:cdn\.jsdelivr\.net|tessdata\.projectnaptha\.com)/i);
+  const csp = vercel.headers[0].headers.find(function (header) { return header.key === "Content-Security-Policy"; }).value;
+  assert.doesNotMatch(csp, /jsdelivr/i);
+  assert.doesNotMatch(csp, /https:\/\//i);
+  assert.match(csp, /worker-src 'self' blob:/);
+  assert.ok(i18n.officialHelp.regions.india.links.some(function (entry) { return entry.href === "tel:1930"; }));
+  assert.ok(i18n.officialHelp.regions.india.links.some(function (entry) { return entry.href.indexOf("cybercrime.gov.in") !== -1; }));
+  assert.ok(i18n.officialHelp.regions.india.links.some(function (entry) { return entry.href.indexOf("sancharsaathi.gov.in/sfc") !== -1; }));
+  assert.match(i18n.officialHelp.regions.india.scope, /number on your card/i);
 });
 
 test("critical page assets have no third-party runtime or tracking calls", function () {

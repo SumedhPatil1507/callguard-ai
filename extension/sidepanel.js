@@ -18,13 +18,14 @@
   const examplesList = document.getElementById("example-list");
   const resultPanel = document.getElementById("result-panel");
   const verdict = document.getElementById("verdict");
+  const lowRiskNote = document.getElementById("low-risk-note");
   const summary = document.getElementById("summary");
   const signalsList = document.getElementById("signals-list");
   const actionsList = document.getElementById("actions-list");
   const detector = window.CallGuardDetector;
   const scenarios = window.CallGuardScenarios;
 
-  if (!input || !analyzeButton || !clearButton || !microphoneButton || !characterCount || !statusText || !examplesList || !resultPanel || !verdict || !summary || !signalsList || !actionsList || !detector || typeof detector.analyze !== "function") return;
+  if (!input || !analyzeButton || !clearButton || !microphoneButton || !characterCount || !statusText || !examplesList || !resultPanel || !verdict || !lowRiskNote || !summary || !signalsList || !actionsList || !detector || typeof detector.analyze !== "function") return;
 
   let analysisTimer = 0;
   let recognition = null;
@@ -46,6 +47,7 @@
   function clearResult() {
     resultPanel.hidden = true;
     verdict.textContent = "";
+    lowRiskNote.hidden = true;
     summary.textContent = "";
     signalsList.replaceChildren();
     actionsList.replaceChildren();
@@ -56,6 +58,7 @@
     clearResult();
     const tier = typeof result.tier === "string" ? result.tier : "Caution";
     verdict.textContent = tier;
+    lowRiskNote.hidden = tier !== "No known signs found";
     summary.textContent = typeof result.summary === "string" ? result.summary : "Check the request through an independent, trusted channel.";
 
     const matches = Array.isArray(result.matches) ? result.matches : [];

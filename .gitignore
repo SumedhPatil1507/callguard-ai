@@ -9,6 +9,7 @@ Desktop.ini
 # Dependencies and deployment state
 node_modules/
 .vercel/
+vendor/tesseract/lang-data/*.traineddata*
 
 # Temporary and log files
 *.log

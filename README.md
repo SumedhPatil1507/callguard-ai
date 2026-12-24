@@ -4,11 +4,7 @@
 
 [Live demo](https://callguard-roan.vercel.app/) · [GitHub repository](https://github.com/SumedhPatil1507/callguard-ai)
 
-<details>
-<summary>45–60 second silent demo (coming soon)</summary>
-
-Placeholder slot: add the GIF or clip at [`docs/demo.gif`](docs/demo.gif).
-</details>
+45–60 second silent demo: recording in progress.
 
 CallGuard explains common pressure tactics, suspicious sender/link signals, and safer next steps. It is an awareness aid, not proof that a message is safe or a substitute for independent verification.
 
@@ -27,17 +23,36 @@ The web app and Manifest V3 extension share a bounded, deterministic core: [`js/
 - A browser page, PWA, or extension cannot intercept live cellular calls. CallGuard can analyze text the user provides, such as a transcript, or use optional microphone transcription while open; mobile operating systems restrict background cellular-call capture.
 - Browser `SpeechRecognition` support varies and microphone access requires a secure context (HTTPS, or localhost) and user permission. A browser's speech provider may process audio outside the device; CallGuard does not control that service.
 - Message analysis and link inspection make no network request. The static link inspector does not perform DNS, DKIM, or reputation lookups. Selected text in the extension is handed to the side panel through temporary Chrome session storage and then removed.
-- Optional screenshot OCR uses Tesseract.js and may download its engine and language data on first use. Images are processed in the browser and are not uploaded by CallGuard. QR decoding uses `BarcodeDetector` when available.
+- Optional screenshot OCR uses locally hosted Tesseract.js assets on the app origin. Images are processed in the browser and are not uploaded by CallGuard. QR decoding uses `BarcodeDetector` when available. See [local OCR setup](docs/LOCAL_OCR.md).
 
 ## Evaluation
 
-Latest run of `node eval/evaluate.js`: **123 labeled examples** (93 scam, 30 benign), threshold score ≥ 21.
+CallGuard keeps the development regression examples separate from the holdout evaluation:
 
-| Precision | Recall | FNR | FPR | p50 latency | p95 latency | p99 latency |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100% | 100% | 0% | 0% | 0.1050 ms | 0.9937 ms | 4.1290 ms |
+- `eval/dataset.json` has **123 tuning/regression examples** (93 scam, 30 benign). These examples informed rule development and are useful for catching regressions; they are not an independent performance estimate. Its current result is 100% precision, 100% recall, 0% FNR, and 0% FPR at score ≥ 21.
+- `eval/blind-dataset.json` has **80 new synthetic holdout examples** (40 scam, 40 benign), written after the current rules were frozen and not used to author them. Scenarios reflect public reports of authority impersonation, payroll and invoice diversion, account phishing, remote-access lures, and related hard benign cases. They are illustrative, not a random sample of incoming messages.
 
-The dataset covers digital-arrest/authority, bank/KYC, courier/customs, UPI/screen-share/APK, sextortion, deceptive links, voice transcripts, Hinglish/multilingual scams, and hard benign messages. These figures describe the checked-in dataset, not expected performance on every real-world message.
+Latest holdout run: **18 TP, 7 FP, 22 FN, 33 TN**. At score ≥ 21, precision is **72.0%**, recall **45.0%**, FNR **55.0%**, and FPR **17.5%**. In this local run, latency was p50 **0.35 ms**, p95 **5.41 ms**, and p99 **15.73 ms**; timing varies by machine and load.
+
+| Holdout category | Samples (scam / benign) | TP / FP / FN / TN | Precision | Recall | FNR | FPR |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Account and identity | 10 (5 / 5) | 2 / 2 / 3 / 3 | 50.0% | 40.0% | 60.0% | 40.0% |
+| Authority and public service | 10 (5 / 5) | 3 / 0 / 2 / 5 | 100.0% | 60.0% | 40.0% | 0.0% |
+| Business payment changes | 10 (5 / 5) | 2 / 2 / 3 / 3 | 50.0% | 40.0% | 60.0% | 40.0% |
+| Delivery and service | 10 (5 / 5) | 2 / 0 / 3 / 5 | 100.0% | 40.0% | 60.0% | 0.0% |
+| Links and sender domains | 10 (5 / 5) | 2 / 2 / 3 / 3 | 50.0% | 40.0% | 60.0% | 40.0% |
+| Personal safety and blackmail | 10 (5 / 5) | 2 / 0 / 3 / 5 | 100.0% | 40.0% | 60.0% | 0.0% |
+| Tech support and remote access | 10 (5 / 5) | 1 / 1 / 4 / 4 | 50.0% | 20.0% | 80.0% | 20.0% |
+| Voice and multilingual | 10 (5 / 5) | 4 / 0 / 1 / 5 | 100.0% | 80.0% | 20.0% | 0.0% |
+
+The holdout currently **fails** the 10% FPR/FNR quality gate. That result is published as observed and has not been used to tune the detector. Pattern references include [India's I4C digital-arrest advisory](https://cybercrime.gov.in/pdf/Advisories/ADVISORYTAU-ADV-003DigitalArrest06.03.2025.pdf), [IC3 business email compromise guidance](https://www.ic3.gov/CrimeInfo/BEC), and the [FTC tech-support scam guide](https://consumer.ftc.gov/articles/how-spot-avoid-and-report-tech-support-scams).
+
+Run either set from the repository root:
+
+```powershell
+node eval/evaluate.js
+node eval/evaluate.js --dataset eval/blind-dataset.json
+```
 
 Run local verification from the repository root:
 
@@ -60,7 +75,7 @@ Requirements: Node.js 18+ for checks; Python 3 for a local static server. No `np
 python -m http.server 8000
 ```
 
-Open `http://localhost:8000`, or use the Vercel HTTPS demo. In a supported browser, choose **Install app** (or **Add to Home Screen** on mobile). Core text analysis and the cached app shell are available offline. External reporting portals and first-use OCR downloads need a connection. When app-shell files change, bump the semantic cache name in `sw.js`.
+Open `http://localhost:8000`, or use the Vercel HTTPS demo. In a supported browser, choose **Install app** (or **Add to Home Screen** on mobile). Core text analysis and the cached app shell are available offline. Screenshot OCR is optional and uses same-origin files; see [local OCR setup](docs/LOCAL_OCR.md). When app-shell files change, bump the semantic cache name in `sw.js`.
 
 ## Load the Chrome/Edge extension
 

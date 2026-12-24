@@ -22,5 +22,9 @@ jobs:
         run: node --test tests/sw.test.js
       - name: Run detector tests
         run: node tests/detector.test.js
+      - name: Run UI tests
+        run: node --test tests/ui.test.js
+      - name: Run scenario tests
+        run: node --test tests/scenarios.test.js
       - name: Run labeled detector evaluation
         run: node eval/evaluate.js

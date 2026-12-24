@@ -26,6 +26,7 @@
           <p class="field-note" id="input-help">Text stays in this browser session and is checked locally.</p>
           <p class="character-count" id="character-count" aria-live="off">0 / 8000</p>
         </div>
+        <p class="field-note" id="language-coverage-note">Scam checks currently support English and Hindi. Other languages may be missed.</p>
 
         <div class="sidepanel-controls">
           <button class="button button-primary" id="analyze-button" type="button">Analyze</button>
@@ -41,6 +42,7 @@
 
         <section id="result-panel" class="result-panel sidepanel-result" aria-labelledby="verdict" hidden>
           <h2 id="verdict" aria-live="polite" aria-atomic="true"></h2>
+          <p id="low-risk-note" class="field-note" hidden>This check only looks for common pressure tactics—if something feels off, verify independently before acting.</p>
           <p id="summary"></p>
           <section aria-labelledby="signals-title">
             <h3 id="signals-title">Signals found</h3>
