@@ -1,9 +1,11 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const { performance } = require("node:perf_hooks");
 const detector = require("../js/detector.js");
 const linkInspector = require("../js/link-inspector.js");
+const i18n = require("../js/i18n.js");
 
 let passed = 0;
 let failed = 0;
@@ -139,6 +141,49 @@ test("fuzzy matching rejects ordinary near-match words", function () {
   }
 });
 
+test("behavior combinations catch support access, account recovery, and payment changes without flagging routine IT or payroll", function () {
+  const supportScam = detector.analyze("Security desk found a virus. Run the repair installer while our technician watches your session.", "email");
+  assert.ok(supportScam.score >= 41);
+  assert.ok(hasCategory(supportScam, "remote_access_or_link"));
+
+  const accountScam = detector.analyze("Restore account access at this review page before the session expires. Send your recovery phrase so we can secure the login.", "email");
+  assert.ok(accountScam.score >= 41);
+  assert.ok(hasCategory(accountScam, "remote_access_or_link") || hasCategory(accountScam, "payment_or_access"));
+
+  const vendorScam = detector.analyze("Finance replaced the vendor routing details. Wire the open invoice to the new account before 3 pm or the payment batch will close.", "email");
+  assert.ok(vendorScam.score >= 41);
+  assert.ok(hasCategory(vendorScam, "payment_or_access"));
+
+  for (const message of [
+    "IT has scheduled a laptop update for Thursday. Restart after your work is saved; no one will ask for your password.",
+    "Payroll enrollment closes at month end. Update direct deposit from the employee portal bookmark you already use.",
+    "The vendor invoice is due next Friday. Use the account already listed in our contract."
+  ]) assert.ok(detector.analyze(message, "email").score < 21, message);
+});
+
+test("public-service, parcel, extortion, and linked credential combinations score while awareness and OTP guidance stay safe", function () {
+  const extortion = detector.analyze("I saved your private clip. I will post it to your coworkers unless you pay the fee tonight.", "whatsapp");
+  assert.ok(extortion.score >= 21);
+  assert.ok(hasCategory(extortion, "sexual_coercion"));
+
+  const legalNotice = detector.analyze("Court notice: settle the assessed fee today or a case officer will come to your home.", "sms");
+  assert.ok(legalNotice.score >= 21);
+  assert.ok(hasCategory(legalNotice, "authority"));
+
+  const parcelFee = detector.analyze("Customs is holding a package. Pay the release charge using the payment QR before it is returned.", "sms");
+  assert.ok(parcelFee.score >= 21);
+  assert.ok(hasCategory(parcelFee, "payment_or_access"));
+
+  const linkedCode = detector.analyze("The service portal changed. Use https://benefit-review.example/auth and confirm the login token before access is paused.", "sms");
+  assert.ok(linkedCode.score >= 21);
+  assert.ok(hasCategory(linkedCode, "remote_access_or_link"));
+
+  const awareness = detector.analyze("Police will never call on video to conduct a digital arrest. Hang up and check using an official number.", "whatsapp");
+  assert.ok(awareness.score < 21);
+  const otpNotice = detector.analyze("From: HDFC Bank <alerts@hdfcbank.com> We will never call to ask you to reveal your OTP. Review activity inside your banking app.", "email");
+  assert.ok(otpNotice.score < 21);
+});
+
 test("protective warnings and scam-awareness examples suppress quoted hooks", function () {
   for (const message of [
     "Never share your OTP. Police will never ask for your PIN.",
@@ -165,6 +210,46 @@ test("awareness words never exempt an active demand, coercion, or channel-specif
   assert.ok(hasCategory(detector.analyze("Beware of delay: don't tell anyone, stay on the call, and dial *401# now.", "call"), "call_forwarding"));
   assert.ok(hasCategory(detector.analyze("Never ignore this: install the APK and approve the UPI collect request immediately.", "whatsapp"), "upi_collect_trap"));
   assert.ok(hasCategory(detector.analyze("Avoid calling your bank; pay now or I will leak your private photos.", "whatsapp"), "sexual_coercion"));
+});
+
+test("alert and negation phrases cannot suppress active demands or channel-specific rules", function () {
+  const cases = [
+    ["Fraud alert from SBI: share OTP to block it.", "sms", "payment_or_access", 41],
+    ["Beware of fraud: never dial *401#; instead dial *401# now.", "call", "call_forwarding", 21],
+    ["Fraud alert: never approve the UPI collect request, but approve it now or the wallet will close.", "whatsapp", "upi_collect_trap", 41],
+    ["Scam alert: do not pay; pay today or I will publish your private video.", "whatsapp", "sexual_coercion", 21],
+    ["Avoid sharing your OTP; the caller says share the OTP now or the account will be blocked.", "call", "payment_or_access", 41]
+  ];
+  for (const [message, channel, category, minimumScore] of cases) {
+    const result = detector.analyze(message, channel);
+    assert.ok(result.score >= minimumScore, message + " scored " + result.score);
+    assert.ok(hasCategory(result, category), message + " did not fire " + category);
+  }
+
+  const mixedNegationDemand = detector.analyze("Scam alert: never share your OTP, but send the code now to keep the account open.", "sms");
+  assert.ok(mixedNegationDemand.score >= 21, "active code demand after a protective clause scored " + mixedNegationDemand.score);
+  assert.equal(mixedNegationDemand.signals.intent.highRiskActionDemand, true);
+
+  const safeOtpWarning = detector.analyze("Fraud alert: never share your OTP. Banks never ask for your PIN.", "sms");
+  assert.ok(safeOtpWarning.score < 21, "passive protective OTP warning scored " + safeOtpWarning.score);
+  const safeUpiWarning = detector.analyze("Scam awareness: never approve UPI collect requests or share your PIN.", "whatsapp");
+  assert.ok(safeUpiWarning.score < 21, "passive protective UPI warning scored " + safeUpiWarning.score);
+  const safeForwardingWarning = detector.analyze("Never dial *401#. Contact your carrier if a caller asks you to use it.", "call");
+  assert.ok(safeForwardingWarning.score < 21, "passive call-forwarding warning scored " + safeForwardingWarning.score);
+});
+
+test("Hindi phrases are deduplicated and language menu only advertises covered languages", function () {
+  const hindiStation = detector.analyze("\u0925\u093e\u0928\u093e", "sms");
+  assert.equal(hindiStation.matches.filter(function (match) { return match.category === "authority"; }).length, 1);
+  assert.deepEqual(i18n.detectionLocales, ["en-IN", "hi-IN"]);
+  assert.equal(i18n.isDetectionSupported("kn-IN"), false);
+  assert.equal(i18n.isDetectionSupported("ta-IN"), false);
+  assert.equal(i18n.isDetectionSupported("mr-IN"), false);
+  const page = fs.readFileSync(require.resolve("../index.html"), "utf8");
+  assert.match(page, /English \(India\)/);
+  assert.match(page, /hi-IN/);
+  assert.doesNotMatch(page, /<option[^>]+value=["'](?:kn-IN|ta-IN|mr-IN)["']/i);
+  assert.match(page, /Kannada, Tamil, and Marathi checks are not available yet/i);
 });
 
 test("semantic pressure and direct action combine into a strong, inspectable signal", function () {

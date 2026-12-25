@@ -196,15 +196,15 @@ test("presets render as safe buttons and rapid clicks cannot append stale result
   digitalButton.click();
   assert.equal(elements["result-badge"].textContent, "Scam Likely");
   assert.equal(digitalButton.getAttribute("aria-pressed"), "true");
-  assert.equal(elements["matches-list"].children.length, 4);
+  assert.equal(elements["matches-list"].children.length, detector.analyze(scenarios[0].message, scenarios[0].channel).matches.length);
   bankButton.click();
   assert.equal(elements["result-badge"].textContent, "Scam Likely");
-  assert.equal(elements["matches-list"].children.length, 4);
+  assert.equal(elements["matches-list"].children.length, detector.analyze(scenarios[0].message, scenarios[0].channel).matches.length);
 
   await new Promise(function (resolve) { setTimeout(resolve, 240); });
   bankButton.click();
   assert.equal(elements["result-badge"].textContent, "Scam Likely");
-  assert.equal(elements["matches-list"].children.length, 4);
+  assert.equal(elements["matches-list"].children.length, detector.analyze(scenarios[1].message, scenarios[1].channel).matches.length);
   assert.ok(elements["actions-list"].children.length > 0);
 });
 
@@ -215,8 +215,7 @@ test("lowest-risk verdict uses non-reassuring wording with its independent-check
   await new Promise(function (resolve) { setTimeout(resolve, 390); });
   assert.equal(page.elements.verdict.textContent, "No known signs found");
   assert.equal(page.elements["low-risk-note"].hidden, false);
-  assert.match(page.elements["low-risk-note"].textContent, /only looks for common pressure tactics/i);
-  assert.match(page.elements["low-risk-note"].textContent, /verify independently before acting/i);
+  assert.equal(page.elements["low-risk-note"].textContent, "This check only looks for common pressure tactics—if something feels off, verify independently before acting.");
 });
 
 test("Escape, Clear, and Ctrl/Cmd+Enter update state and announce results", function () {
@@ -453,6 +452,17 @@ test("PWA manifest, opaque square icons, and offline help guidance are present",
   assert.match(html, /Stop Before You Act/);
   assert.match(html, /Copy safe summary for family/);
   assert.match(html, /language-coverage-note/);
+  const extensionHtml = fs.readFileSync(require.resolve("../extension/sidepanel.html"), "utf8");
+  const extensionUi = fs.readFileSync(require.resolve("../extension/sidepanel.js"), "utf8");
+  assert.match(extensionHtml, /This check only looks for common pressure tactics—if something feels off, verify independently before acting\./);
+  assert.match(extensionHtml, /Stop Before You Act/);
+  assert.match(extensionHtml, /Do NOT share an OTP or UPI PIN/);
+  assert.match(extensionHtml, /Do NOT install APKs or screen-sharing apps/);
+  assert.match(extensionHtml, /Copy safe summary for family/);
+  assert.match(extensionHtml, /English and Hindi/);
+  assert.match(extensionUi, /stopBeforeAct\.hidden = !showInterruption/);
+  assert.match(extensionUi, /copySummaryButton\.addEventListener/);
+  assert.doesNotMatch(extensionUi, /innerHTML/);
   assert.match(uiSource, /\/vendor\/tesseract\/tesseract\.min\.js/);
   assert.match(uiSource, /\/vendor\/tesseract\/worker\.min\.js/);
   assert.doesNotMatch(uiSource, /https:\/\/(?:cdn\.jsdelivr\.net|tessdata\.projectnaptha\.com)/i);

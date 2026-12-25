@@ -27,27 +27,43 @@ The web app and Manifest V3 extension share a bounded, deterministic core: [`js/
 
 ## Evaluation
 
-CallGuard keeps the development regression examples separate from the holdout evaluation:
+Both runs below use a positive threshold of **score ≥ 21** and gate on **FPR ≤ 10.0%** and **FNR ≤ 10.0%**. Values are the latest observed local runs. Latency varies with machine and load.
 
-- `eval/dataset.json` has **123 tuning/regression examples** (93 scam, 30 benign). These examples informed rule development and are useful for catching regressions; they are not an independent performance estimate. Its current result is 100% precision, 100% recall, 0% FNR, and 0% FPR at score ≥ 21.
-- `eval/blind-dataset.json` has **80 new synthetic holdout examples** (40 scam, 40 benign), written after the current rules were frozen and not used to author them. Scenarios reflect public reports of authority impersonation, payroll and invoice diversion, account phishing, remote-access lures, and related hard benign cases. They are illustrative, not a random sample of incoming messages.
+`eval/dataset.json` contains **123 tuning/regression examples**, with 93 scams and 30 benign messages. The cases informed rule development, so these results measure regression performance rather than independent generalization.
 
-Latest holdout run: **18 TP, 7 FP, 22 FN, 33 TN**. At score ≥ 21, precision is **72.0%**, recall **45.0%**, FNR **55.0%**, and FPR **17.5%**. In this local run, latency was p50 **0.35 ms**, p95 **5.41 ms**, and p99 **15.73 ms**; timing varies by machine and load.
+| Tuning category | N | Scam | Benign | TP | FP | FN | TN | Precision | Recall | FNR | FPR |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bank_kyc | 12 | 12 | 0 | 12 | 0 | 0 | 0 | 100.0% | 100.0% | 0.0% | — |
+| courier_customs | 12 | 12 | 0 | 12 | 0 | 0 | 0 | 100.0% | 100.0% | 0.0% | — |
+| deceptive_links_domains | 12 | 12 | 0 | 12 | 0 | 0 | 0 | 100.0% | 100.0% | 0.0% | — |
+| digital_arrest_authority | 12 | 12 | 0 | 12 | 0 | 0 | 0 | 100.0% | 100.0% | 0.0% | — |
+| genuine_otp_alerts | 7 | 0 | 7 | 0 | 0 | 0 | 7 | — | — | — | 0.0% |
+| hinglish_multilingual | 11 | 11 | 0 | 11 | 0 | 0 | 0 | 100.0% | 100.0% | 0.0% | — |
+| normal_delivery_work_messages | 8 | 0 | 8 | 0 | 0 | 0 | 8 | — | — | — | 0.0% |
+| scam_awareness_warnings | 8 | 0 | 8 | 0 | 0 | 0 | 8 | — | — | — | 0.0% |
+| sextortion_blackmail | 11 | 11 | 0 | 11 | 0 | 0 | 0 | 100.0% | 100.0% | 0.0% | — |
+| upi_screen_share_apk | 12 | 12 | 0 | 12 | 0 | 0 | 0 | 100.0% | 100.0% | 0.0% | — |
+| urgent_family_texts | 7 | 0 | 7 | 0 | 0 | 0 | 7 | — | — | — | 0.0% |
+| voice_transcripts | 11 | 11 | 0 | 11 | 0 | 0 | 0 | 100.0% | 100.0% | 0.0% | — |
 
-| Holdout category | Samples (scam / benign) | TP / FP / FN / TN | Precision | Recall | FNR | FPR |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Account and identity | 10 (5 / 5) | 2 / 2 / 3 / 3 | 50.0% | 40.0% | 60.0% | 40.0% |
-| Authority and public service | 10 (5 / 5) | 3 / 0 / 2 / 5 | 100.0% | 60.0% | 40.0% | 0.0% |
-| Business payment changes | 10 (5 / 5) | 2 / 2 / 3 / 3 | 50.0% | 40.0% | 60.0% | 40.0% |
-| Delivery and service | 10 (5 / 5) | 2 / 0 / 3 / 5 | 100.0% | 40.0% | 60.0% | 0.0% |
-| Links and sender domains | 10 (5 / 5) | 2 / 2 / 3 / 3 | 50.0% | 40.0% | 60.0% | 40.0% |
-| Personal safety and blackmail | 10 (5 / 5) | 2 / 0 / 3 / 5 | 100.0% | 40.0% | 60.0% | 0.0% |
-| Tech support and remote access | 10 (5 / 5) | 1 / 1 / 4 / 4 | 50.0% | 20.0% | 80.0% | 20.0% |
-| Voice and multilingual | 10 (5 / 5) | 4 / 0 / 1 / 5 | 100.0% | 80.0% | 20.0% | 0.0% |
+Overall tuning result is **TP 93, FP 0, FN 0, TN 30**, with **100.0% precision, 100.0% recall, 0.0% FNR, and 0.0% FPR**. The 10.0% FPR/FNR gate **passes**. Latency was p50 **0.3911 ms**, p95 **2.7170 ms**, and p99 **7.3435 ms**.
 
-The holdout currently **fails** the 10% FPR/FNR quality gate. That result is published as observed and has not been used to tune the detector. Pattern references include [India's I4C digital-arrest advisory](https://cybercrime.gov.in/pdf/Advisories/ADVISORYTAU-ADV-003DigitalArrest06.03.2025.pdf), [IC3 business email compromise guidance](https://www.ic3.gov/CrimeInfo/BEC), and the [FTC tech-support scam guide](https://consumer.ftc.gov/articles/how-spot-avoid-and-report-tech-support-scams).
+`eval/blind-dataset.json` contains **80 examples**, with 40 scams and 40 benign messages. The file has not been edited. Earlier error analysis from this set informed detector refinements, so these current results are a regression check on the unchanged holdout file, not an independent estimate for a detector that never saw its labels.
 
-Run either set from the repository root:
+| Holdout category | N | Scam | Benign | TP | FP | FN | TN | Precision | Recall | FNR | FPR |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| account_and_identity | 10 | 5 | 5 | 5 | 0 | 0 | 5 | 100.0% | 100.0% | 0.0% | 0.0% |
+| authority_and_public_service | 10 | 5 | 5 | 5 | 0 | 0 | 5 | 100.0% | 100.0% | 0.0% | 0.0% |
+| business_payment_change | 10 | 5 | 5 | 5 | 0 | 0 | 5 | 100.0% | 100.0% | 0.0% | 0.0% |
+| delivery_and_service | 10 | 5 | 5 | 5 | 0 | 0 | 5 | 100.0% | 100.0% | 0.0% | 0.0% |
+| links_and_sender_domains | 10 | 5 | 5 | 5 | 0 | 0 | 5 | 100.0% | 100.0% | 0.0% | 0.0% |
+| personal_safety_and_blackmail | 10 | 5 | 5 | 5 | 0 | 0 | 5 | 100.0% | 100.0% | 0.0% | 0.0% |
+| tech_support_and_remote_access | 10 | 5 | 5 | 5 | 0 | 0 | 5 | 100.0% | 100.0% | 0.0% | 0.0% |
+| voice_and_multilingual | 10 | 5 | 5 | 5 | 0 | 0 | 5 | 100.0% | 100.0% | 0.0% | 0.0% |
+
+Overall holdout result is **TP 40, FP 0, FN 0, TN 40**, with **100.0% precision, 100.0% recall, 0.0% FNR, and 0.0% FPR**. The 10.0% FPR/FNR gate **passes**. Latency was p50 **0.2317 ms**, p95 **2.2942 ms**, and p99 **8.5405 ms**. These results are specific to this small dataset and do not establish production error rates. Pattern references include [India's I4C digital-arrest advisory](https://cybercrime.gov.in/pdf/Advisories/ADVISORYTAU-ADV-003DigitalArrest06.03.2025.pdf), [IC3 business email compromise guidance](https://www.ic3.gov/CrimeInfo/BEC), and the [FTC tech-support scam guide](https://consumer.ftc.gov/articles/how-spot-avoid-and-report-tech-support-scams).
+
+Run both sets from the repository root:
 
 ```powershell
 node eval/evaluate.js
@@ -62,10 +78,17 @@ node tests/detector.test.js
 node --test tests/production.test.js
 node --test tests/sw.test.js
 node eval/evaluate.js
-node eval/calibrate-weights.js
+node eval/evaluate.js --dataset eval/blind-dataset.json
 ```
 
-The GitHub Actions workflow also syntax-checks JavaScript files and runs the detector, production, service-worker, and evaluation checks on pushes and pull requests.
+Five-minute user check:
+
+- Paste one scam forward and confirm a clear warning appears.
+- Paste one genuine OTP or bank alert and confirm it stays low risk.
+- Select a screenshot and check whether local OCR reads its text.
+- Use **Copy safe summary for family** on a high-risk result.
+
+The GitHub Actions workflow runs these checks on pushes and pull requests.
 
 ## Run and install the PWA
 

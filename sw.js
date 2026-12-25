@@ -5,7 +5,7 @@
 "use strict";
 
 // Bump this semantic version whenever a deployed app-shell asset changes.
-const CACHE_NAME = "callguard-v1.0.1";
+const CACHE_NAME = "callguard-v1.0.2";
 const APP_FILES = [
   "/",
   "/index.html",

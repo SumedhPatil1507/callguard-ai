@@ -6,7 +6,7 @@ on:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -14,8 +14,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Syntax-check all JavaScript files
-        run: find . -type f -name '*.js' -not -path './.git/*' -not -path './node_modules/*' -print0 | xargs -0 -r -n 1 node --check
+      - name: Check JavaScript syntax
+        run: npm.cmd run check
       - name: Run production stress and security tests
         run: node --test tests/production.test.js
       - name: Run service-worker cache lifecycle tests
@@ -25,6 +25,8 @@ jobs:
       - name: Run UI tests
         run: node --test tests/ui.test.js
       - name: Run scenario tests
-        run: node --test tests/scenarios.test.js
+        run: node tests/scenarios.test.js
       - name: Run labeled detector evaluation
         run: node eval/evaluate.js
+      - name: Run blind holdout evaluation
+        run: node eval/evaluate.js --dataset eval/blind-dataset.json

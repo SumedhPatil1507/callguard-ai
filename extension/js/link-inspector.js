@@ -17,18 +17,25 @@
   const MAX_URLS = 50;
   const MAX_EMAILS = 50;
   const SHORTENERS = Object.freeze(["bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "ow.ly", "buff.ly", "cutt.ly", "rb.gy", "shorturl.at", "rebrand.ly", "lnkd.in"]);
-  const OFFICIAL_TERMS = /\b(?:bank|banking|kyc|rbi|reserve bank|sbi|state bank|hdfc|icici|axis bank|government|govt|gov|income tax|tax department|police|cyber ?crime|cbi|customs|uidai|aadhaar|passport|court|official)\b/i;
+  const OFFICIAL_TERMS = /\b(?:bank|banking|kyc|rbi|reserve bank|sbi|state bank|hdfc|icici|axis bank|government|govt|gov|income tax|tax department|police|cyber ?crime|cbi|customs|uidai|aadhaar|passport|court|official|customer care|security desk|parcel claims|payroll desk|account team|support team)\b/i;
   const GENERIC_ORG_WORDS = new Set(["the", "of", "and", "bank", "banking", "official", "support", "customer", "service", "services", "team", "alert", "alerts", "india", "limited", "ltd", "plc", "group", "finance"]);
   const KNOWN_BRANDS = Object.freeze(["sbi", "statebank", "hdfc", "icici", "axis", "rbi", "uidai", "aadhaar", "incometax", "cybercrime", "indiapost", "passportindia", "cbi", "paypal"]);
   const DECEPTIVE_DOMAIN_TERMS = /(?:kyc|secure|verify|verification|update|login|support|account|online|alert|blocked|refund)/i;
   const FREE_EMAIL_DOMAINS = Object.freeze(["gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "outlook.com", "hotmail.com", "live.com", "icloud.com", "proton.me", "protonmail.com", "aol.com", "rediffmail.com"]);
-  const TRUSTED_ROOTS = Object.freeze({
-    "sbi.co.in": ["sbi", "state bank"], "onlinesbi.sbi": ["sbi", "state bank"],
-    "hdfcbank.com": ["hdfc"], "icicibank.com": ["icici"], "axisbank.com": ["axis"],
-    "rbi.org.in": ["rbi", "reserve bank"], "incometax.gov.in": ["income tax", "tax department"],
-    "uidai.gov.in": ["uidai", "aadhaar"], "cybercrime.gov.in": ["cyber crime", "cybercrime"],
-    "indiapost.gov.in": ["government", "post"], "passportindia.gov.in": ["passport"]
-  });
+  const BRAND_NAME_ALIASES = Object.freeze([
+    ["state bank of india", "sbi"], ["state bank", "sbi"],
+    ["reserve bank of india", "rbi"], ["reserve bank", "rbi"],
+    ["aadhaar", "uidai"], ["income tax department", "incometax"],
+    ["tax department", "incometax"], ["cyber crime", "cybercrime"],
+    ["passport seva", "passportindia"]
+  ]);
+  // Exact first-party roots used only to avoid labelling those URL hosts as
+  // deceptive. Sender identity is evaluated separately from display/domain fit.
+  const OFFICIAL_URL_ROOTS = new Set([
+    "sbi.co.in", "onlinesbi.sbi", "hdfcbank.com", "icicibank.com", "axisbank.com",
+    "rbi.org.in", "incometax.gov.in", "uidai.gov.in", "cybercrime.gov.in",
+    "indiapost.gov.in", "passportindia.gov.in"
+  ]);
   const STRONG_OFFICIAL_CLAIM = /\b(?:state bank of india|sbi|hdfc|icici|axis|rbi|reserve bank|uidai|aadhaar|income tax|tax department|cyber ?crime|cbi|customs|passport|government|police|court)\b/i;
   const LOOKALIKE_CONFUSABLES = Object.freeze({ "0": "o", "1": "l", "3": "e", "5": "s", "8": "b" });
 
@@ -123,10 +130,11 @@
   }
 
   function hasUrgentSensitiveAction(source) {
-    const pressure = /\b(?:urgent(?:ly)?|immediately|right away|act now|today|before (?:your|the)|within \w+ (?:minutes?|hours?)|will be blocked|account (?:locked|suspended))\b/i.test(source);
-    const action = /\b(?:verify|confirm|enter|share|send|read|provide|pay|transfer|approve|submit|update|call)\b/i.test(source);
-    const sensitiveTarget = /\b(?:otp|code|pin|password|login|account|kyc|payment|bank|card|funds|support desk)\b/i.test(source);
-    return pressure && action && sensitiveTarget;
+    const pressure = /\b(?:urgent(?:ly)?|immediately|right away|act now|today|tonight|before (?:your|the|\d)|within \w+ (?:minutes?|hours?)|will be blocked|account (?:locked|suspended)|access (?:is )?paused|session expires?)\b/i.test(source);
+    const action = /\b(?:verify|confirm|enter|share|send|read|provide|pay|transfer|approve|submit|update|call|add|scan|open)\b/i.test(source);
+    const sensitiveTarget = /\b(?:otp|code|token|pin|password|login|account|access|session|kyc|payment|bank|card|funds|deposit|fee|support desk|security digits|cvv)\b/i.test(source);
+    const paymentClaim = /\b(?:refund|parcel claim|delivery claim|payment dispute|account recovery)\b/i.test(source);
+    return action && sensitiveTarget && (pressure || paymentClaim);
   }
 
   function addFinding(findings, type, matchedText, reason, contribution, extra) {
@@ -136,21 +144,28 @@
     findings.push(Object.assign({ type: type, matchedText: matchedText, reason: reason, contribution: contribution }, extra || {}));
   }
 
-  function senderDomainMismatch(displayName, domain) {
+  function senderDomainMismatch(displayName, domain, urgentSensitiveAction) {
     const normalizedName = displayName.toLowerCase();
     const rootDomain = registrableApproximation(domain.toLowerCase());
     const freeDomain = FREE_EMAIL_DOMAINS.indexOf(rootDomain) !== -1;
-    const trustedDomain = Object.prototype.hasOwnProperty.call(TRUSTED_ROOTS, rootDomain);
     if (freeDomain) return true;
-    if (trustedDomain) return false;
 
     const nameTerms = normalizedName.match(/[a-z0-9]+/g) || [];
     const entityTerms = nameTerms.filter(function (term) { return term.length >= 4 && !GENERIC_ORG_WORDS.has(term); });
     const rootLabels = rootDomain.split(".").map(canonicalToken);
     const rootCompactRaw = rootDomain.replace(/[^a-z0-9]/g, "");
     const rootCompact = canonicalToken(rootCompactRaw);
-    const brandClaim = KNOWN_BRANDS.some(function (brand) { return normalizedName.replace(/[^a-z0-9]/g, "").indexOf(brand) !== -1; });
+    const normalizedCompactName = normalizedName.replace(/[^a-z0-9]/g, "");
+    const brandClaim = KNOWN_BRANDS.filter(function (brand) { return normalizedCompactName.indexOf(brand) !== -1; });
     const brandInDomain = KNOWN_BRANDS.some(function (brand) { return rootCompactRaw.indexOf(brand) !== -1; });
+    const aliasedBrandClaim = BRAND_NAME_ALIASES.some(function (alias) {
+      return normalizedCompactName.indexOf(alias[0].replace(/[^a-z0-9]/g, "")) !== -1
+        && rootCompactRaw.indexOf(alias[1]) !== -1;
+    });
+    const entityMatchesDomain = entityTerms.some(function (term) {
+      const canonicalName = canonicalToken(term);
+      return rootLabels.some(function (label) { return label.indexOf(canonicalName) !== -1 || canonicalName.indexOf(label) !== -1; });
+    });
     const confusableLookalike = entityTerms.some(function (term) {
       const canonicalName = canonicalToken(term);
       return rootCompact !== rootCompactRaw && rootCompact.indexOf(canonicalName) !== -1 && rootCompactRaw.indexOf(term) === -1;
@@ -159,10 +174,13 @@
       return term.length >= 5 && rootLabels.some(function (label) { return isOneEditApart(label, term); });
     });
     const deceptiveBrandDomain = brandInDomain && /-/.test(rootDomain) && DECEPTIVE_DOMAIN_TERMS.test(rootDomain);
-    // Generic words such as "bank", "service", or "support" do not establish
-    // a sender identity. Flag free webmail, a known-brand claim mismatch, or a
-    // concrete lookalike token; unfamiliar custom domains remain neutral.
-    return deceptiveBrandDomain || (brandClaim && !brandInDomain) || confusableLookalike || oneEditLookalike;
+    // Compare the claimed identity with the domain itself. Generic labels such
+    // as "bank", "service", and "support" are not identities on their own;
+    // unfamiliar custom domains remain neutral unless the message also urges
+    // a sensitive action through a host that does not resemble the sender.
+    return deceptiveBrandDomain || (brandClaim.length > 0 && !brandInDomain && !aliasedBrandClaim)
+      || confusableLookalike || oneEditLookalike
+      || (entityTerms.length > 0 && !entityMatchesDomain && Boolean(urgentSensitiveAction));
   }
 
   function inspectUrl(urlText, findings, source) {
@@ -187,10 +205,7 @@
     const publicAgencyInHost = /\b(?:government|govt|gov|police|customs|passport|cybercrime|cbi|uidai|aadhaar|rbi)\b/i.test(hostText);
     const bankPortalInHost = /\bbank\b/i.test(hostText) && /\b(?:kyc|secure|verify|verification|update|login|account|online|alert|blocked|refund)\b/i.test(hostText);
     if (knownBrandInHost || publicAgencyInHost || bankPortalInHost) {
-      const trustedRoot = Object.keys(TRUSTED_ROOTS).some(function (trusted) {
-        const brandArea = (subdomainText + " " + rootDomain).toLowerCase();
-        return rootDomain === trusted && TRUSTED_ROOTS[trusted].some(function (term) { return brandArea.indexOf(term.replace(/\s+/g, "")) !== -1 || brandArea.indexOf(term) !== -1; });
-      });
+      const trustedRoot = OFFICIAL_URL_ROOTS.has(rootDomain);
       if (!trustedRoot) {
         addFinding(findings, "deceptive_subdomain", urlText, "Official-sounding words appear in the domain or a subdomain, but the registered domain is not a recognized official domain.", 30, { host: host });
       }
@@ -203,6 +218,11 @@
     const sensitivePath = /\b(?:kyc|login|sign in|verify|verification|account|otp|payment|secure|update|claim|refund)\b/i.test(decodedPath);
     if (officialClaimInPath && sensitivePath && !knownBrandInHost && !publicAgencyInHost) {
       addFinding(findings, "deceptive_path", urlText, "The URL path imitates an official bank or agency action while the registered host does not belong to that organization.", 28, { host: host, path: parsed.pathname.slice(0, 240) });
+    }
+
+    if (hasUrgentSensitiveAction(source) && /\b(?:auth|login|sign-?in|verify|account|claim|refund|secure|update)\b/i.test(parsed.pathname + " " + parsed.search)
+      && !OFFICIAL_URL_ROOTS.has(rootDomain)) {
+      addFinding(findings, "urgent_sensitive_url", urlText, "A sensitive account or payment page is paired with an urgent request to act. Verify the destination independently.", 22, { host: host, path: parsed.pathname.slice(0, 240) });
     }
 
     const redirectKeys = ["url", "redirect", "redirect_url", "next", "continue", "target", "dest", "destination", "return", "return_url"];
@@ -272,7 +292,7 @@
       headers.push(header);
       const claimsOrganization = OFFICIAL_TERMS.test(displayName)
         || KNOWN_BRANDS.some(function (brand) { return displayName.toLowerCase().replace(/[^a-z0-9]/g, "").indexOf(brand) !== -1; });
-      if (displayName && claimsOrganization && senderDomainMismatch(displayName, domain)) {
+      if (displayName && claimsOrganization && senderDomainMismatch(displayName, domain, hasUrgentSensitiveAction(source))) {
           addFinding(findings, "sender_domain_mismatch", address, "The sender display name claims an official organization, but the email domain is free or does not match that organization.", 30, { displayName: displayName, domain: domain, header: header.field });
       }
     });

@@ -1,6 +1,6 @@
 # Optional local OCR assets
 
-Screenshot OCR is lazy-loaded after a user selects an image. It uses only same-origin files under `/vendor/tesseract/`; the app does not load Tesseract code or trained data from a CDN. If these assets are missing, text analysis and QR reading remain available, and the page asks the user to type the message.
+Screenshot OCR is lazy-loaded after a user selects an image. It is configured to use only same-origin files under `/vendor/tesseract/`; the app does not load Tesseract code or trained data from a CDN. The vendored runtime and language data are not present in this checkout, so OCR stays unavailable until these local assets are provisioned. Text analysis and QR reading remain available, and the page asks the user to type the message.
 
 ## Set up a local copy
 

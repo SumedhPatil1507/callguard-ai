@@ -12,6 +12,7 @@
   "use strict";
 
   const DEFAULT_LOCALE = "en-IN";
+  const DETECTION_LOCALES = Object.freeze(["en-IN", "hi-IN"]);
   const CATEGORIES = Object.freeze([
     "authority", "urgency", "payment_or_access", "remote_access_or_link", "secrecy",
     "call_forwarding", "sms_short_link", "unknown_sender_lure", "upi_collect_trap",
@@ -256,6 +257,8 @@
 
   return Object.freeze({
     defaultLocale: DEFAULT_LOCALE,
+    detectionLocales: DETECTION_LOCALES,
+    isDetectionSupported: function (locale) { return DETECTION_LOCALES.indexOf(locale) !== -1; },
     categoryKeys: CATEGORIES,
     officialHelp: OFFICIAL_HELP,
     catalog: catalog,

@@ -107,7 +107,7 @@ kbd { padding: .05rem .3rem; border: 1px solid var(--line); border-radius: .25re
 .result-panel h3 { margin-bottom: .9rem; font-size: 1.3rem; line-height: 1.3; }
 .stop-before-act { display: grid; gap: .45rem; margin: 0 0 1rem; padding: .9rem 1rem; border: 1px solid #d9a39a; border-left: .4rem solid var(--danger); border-radius: .65rem; background: var(--danger-soft); color: #51231f; }
 .stop-before-act[hidden] { display: none; }
-.stop-before-act h4 { margin: 0; color: #76251d; font-size: 1.05rem; }
+.stop-before-act h3, .stop-before-act h4 { margin: 0; color: #76251d; font-size: 1.05rem; }
 .blocked-actions-list { display: grid; gap: .25rem; margin: 0; padding-left: 1.25rem; font-weight: 700; }
 .stop-before-act .copy-summary-button { justify-self: start; margin-top: .2rem; }
 .stop-before-act .copy-status { margin: 0; color: #174d30; }

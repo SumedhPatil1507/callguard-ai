@@ -43,6 +43,17 @@
         <section id="result-panel" class="result-panel sidepanel-result" aria-labelledby="verdict" hidden>
           <h2 id="verdict" aria-live="polite" aria-atomic="true"></h2>
           <p id="low-risk-note" class="field-note" hidden>This check only looks for common pressure tactics—if something feels off, verify independently before acting.</p>
+          <section id="stop-before-act" class="stop-before-act" aria-labelledby="stop-before-act-title" role="alert" hidden>
+            <h3 id="stop-before-act-title">Stop Before You Act</h3>
+            <ul class="blocked-actions-list">
+              <li>Do NOT share an OTP or UPI PIN.</li>
+              <li>Do NOT install APKs or screen-sharing apps.</li>
+              <li>Hang up and verify independently using a trusted number or official app.</li>
+            </ul>
+            <button class="button button-secondary copy-summary-button" id="copy-summary-button" type="button">Copy safe summary for family</button>
+            <p id="copy-status" class="copy-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+            <textarea id="copy-fallback" class="copy-fallback" rows="4" readonly aria-label="Safe summary to copy manually" hidden></textarea>
+          </section>
           <p id="summary"></p>
           <section aria-labelledby="signals-title">
             <h3 id="signals-title">Signals found</h3>

@@ -19,13 +19,17 @@
   const resultPanel = document.getElementById("result-panel");
   const verdict = document.getElementById("verdict");
   const lowRiskNote = document.getElementById("low-risk-note");
+  const stopBeforeAct = document.getElementById("stop-before-act");
+  const copySummaryButton = document.getElementById("copy-summary-button");
+  const copyStatus = document.getElementById("copy-status");
+  const copyFallback = document.getElementById("copy-fallback");
   const summary = document.getElementById("summary");
   const signalsList = document.getElementById("signals-list");
   const actionsList = document.getElementById("actions-list");
   const detector = window.CallGuardDetector;
   const scenarios = window.CallGuardScenarios;
 
-  if (!input || !analyzeButton || !clearButton || !microphoneButton || !characterCount || !statusText || !examplesList || !resultPanel || !verdict || !lowRiskNote || !summary || !signalsList || !actionsList || !detector || typeof detector.analyze !== "function") return;
+  if (!input || !analyzeButton || !clearButton || !microphoneButton || !characterCount || !statusText || !examplesList || !resultPanel || !verdict || !lowRiskNote || !stopBeforeAct || !copySummaryButton || !copyStatus || !copyFallback || !summary || !signalsList || !actionsList || !detector || typeof detector.analyze !== "function") return;
 
   let analysisTimer = 0;
   let recognition = null;
@@ -33,6 +37,7 @@
   let recognitionErrorMessage = "";
   let finalizedResultIndexes = new Set();
   let lastSelectionToken = "";
+  let familySummaryText = "";
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   function setStatus(message) {
@@ -48,6 +53,12 @@
     resultPanel.hidden = true;
     verdict.textContent = "";
     lowRiskNote.hidden = true;
+    stopBeforeAct.hidden = true;
+    copyStatus.textContent = "";
+    copyStatus.hidden = true;
+    copyFallback.value = "";
+    copyFallback.hidden = true;
+    familySummaryText = "";
     summary.textContent = "";
     signalsList.replaceChildren();
     actionsList.replaceChildren();
@@ -60,6 +71,9 @@
     verdict.textContent = tier;
     lowRiskNote.hidden = tier !== "No known signs found";
     summary.textContent = typeof result.summary === "string" ? result.summary : "Check the request through an independent, trusted channel.";
+    const showInterruption = tier === "High Risk" || tier === "Scam Likely";
+    stopBeforeAct.hidden = !showInterruption;
+    copySummaryButton.hidden = !showInterruption;
 
     const matches = Array.isArray(result.matches) ? result.matches : [];
     matches.forEach(function (match) {
@@ -83,7 +97,37 @@
       item.textContent = action.replace(/^\s*\d+\.\s*/, "");
       actionsList.appendChild(item);
     });
+    familySummaryText = [
+      "CallGuard check: " + tier,
+      summary.textContent,
+      "Do not share OTPs or PINs, install an APK, or screen-share at a caller's request.",
+      "Verify independently with a trusted number or official app."
+    ].join("\n");
     resultPanel.hidden = false;
+  }
+
+  function copyFamilySummary() {
+    if (!familySummaryText) return;
+    copyStatus.hidden = false;
+    copyFallback.hidden = true;
+    const clipboard = navigator.clipboard;
+    if (clipboard && typeof clipboard.writeText === "function") {
+      clipboard.writeText(familySummaryText).then(function () {
+        copyStatus.textContent = "Safe summary copied. Share it with someone you trust.";
+      }).catch(function () {
+        showCopyFallback();
+      });
+      return;
+    }
+    showCopyFallback();
+  }
+
+  function showCopyFallback() {
+    copyFallback.value = familySummaryText;
+    copyFallback.hidden = false;
+    copyFallback.focus();
+    copyFallback.select();
+    copyStatus.textContent = "Select and copy this summary to share it with someone you trust.";
   }
 
   /** Analyze the current text through the shared detector module. */
@@ -251,6 +295,7 @@
   }
 
   analyzeButton.addEventListener("click", analyzeCurrentInput);
+  copySummaryButton.addEventListener("click", copyFamilySummary);
   clearButton.addEventListener("click", function () {
     window.clearTimeout(analysisTimer);
     stopRecognition();
